@@ -209,6 +209,10 @@ jobs:
     # job never checks out code, it only talks to the issue tracker.
     permissions:
       issues: write
+    # No checkout in this job by design, so gh cannot infer the repository
+    # from a git worktree — GH_REPO supplies it for every gh issue call.
+    env:
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Consolidate Validation Results
         id: results
