@@ -206,15 +206,18 @@ impl From<Position> for taffy::style::Position {
     }
 }
 
+// taffy 0.16 distinguishes physical (START/END) from flex-relative
+// (FLEX_START/FLEX_END) alignment. The engine's Start/End have always been
+// flex-relative, so they keep mapping onto the flex-relative constants.
 impl From<JustifyContent> for taffy::style::JustifyContent {
     fn from(jc: JustifyContent) -> Self {
         match jc {
-            JustifyContent::Start => Self::FlexStart,
-            JustifyContent::Center => Self::Center,
-            JustifyContent::End => Self::FlexEnd,
-            JustifyContent::SpaceBetween => Self::SpaceBetween,
-            JustifyContent::SpaceAround => Self::SpaceAround,
-            JustifyContent::SpaceEvenly => Self::SpaceEvenly,
+            JustifyContent::Start => Self::FLEX_START,
+            JustifyContent::Center => Self::CENTER,
+            JustifyContent::End => Self::FLEX_END,
+            JustifyContent::SpaceBetween => Self::SPACE_BETWEEN,
+            JustifyContent::SpaceAround => Self::SPACE_AROUND,
+            JustifyContent::SpaceEvenly => Self::SPACE_EVENLY,
         }
     }
 }
@@ -222,10 +225,10 @@ impl From<JustifyContent> for taffy::style::JustifyContent {
 impl From<AlignItems> for taffy::style::AlignItems {
     fn from(ai: AlignItems) -> Self {
         match ai {
-            AlignItems::Stretch => Self::Stretch,
-            AlignItems::Start => Self::FlexStart,
-            AlignItems::Center => Self::Center,
-            AlignItems::End => Self::FlexEnd,
+            AlignItems::Stretch => Self::STRETCH,
+            AlignItems::Start => Self::FLEX_START,
+            AlignItems::Center => Self::CENTER,
+            AlignItems::End => Self::FLEX_END,
         }
     }
 }
@@ -233,13 +236,13 @@ impl From<AlignItems> for taffy::style::AlignItems {
 impl From<AlignContent> for taffy::style::AlignContent {
     fn from(ac: AlignContent) -> Self {
         match ac {
-            AlignContent::Stretch => Self::Stretch,
-            AlignContent::Start => Self::FlexStart,
-            AlignContent::Center => Self::Center,
-            AlignContent::End => Self::FlexEnd,
-            AlignContent::SpaceBetween => Self::SpaceBetween,
-            AlignContent::SpaceAround => Self::SpaceAround,
-            AlignContent::SpaceEvenly => Self::SpaceEvenly,
+            AlignContent::Stretch => Self::STRETCH,
+            AlignContent::Start => Self::FLEX_START,
+            AlignContent::Center => Self::CENTER,
+            AlignContent::End => Self::FLEX_END,
+            AlignContent::SpaceBetween => Self::SPACE_BETWEEN,
+            AlignContent::SpaceAround => Self::SPACE_AROUND,
+            AlignContent::SpaceEvenly => Self::SPACE_EVENLY,
         }
     }
 }
@@ -247,9 +250,9 @@ impl From<AlignContent> for taffy::style::AlignContent {
 impl From<Dimension> for taffy::style::Dimension {
     fn from(d: Dimension) -> Self {
         match d {
-            Dimension::Auto => Self::Auto,
-            Dimension::Pixels(px) => Self::Length(px),
-            Dimension::Percent(pct) => Self::Percent(pct / 100.0),
+            Dimension::Auto => Self::auto(),
+            Dimension::Pixels(px) => Self::length(px),
+            Dimension::Percent(pct) => Self::percent(pct / 100.0),
         }
     }
 }
@@ -257,9 +260,9 @@ impl From<Dimension> for taffy::style::Dimension {
 impl From<Dimension> for taffy::style::LengthPercentageAuto {
     fn from(d: Dimension) -> Self {
         match d {
-            Dimension::Auto => Self::Auto,
-            Dimension::Pixels(px) => Self::Length(px),
-            Dimension::Percent(pct) => Self::Percent(pct / 100.0),
+            Dimension::Auto => Self::auto(),
+            Dimension::Pixels(px) => Self::length(px),
+            Dimension::Percent(pct) => Self::percent(pct / 100.0),
         }
     }
 }
@@ -267,9 +270,9 @@ impl From<Dimension> for taffy::style::LengthPercentageAuto {
 impl From<Dimension> for taffy::style::LengthPercentage {
     fn from(d: Dimension) -> Self {
         match d {
-            Dimension::Auto => Self::Length(0.0), // Fallback
-            Dimension::Pixels(px) => Self::Length(px),
-            Dimension::Percent(pct) => Self::Percent(pct / 100.0),
+            Dimension::Auto => Self::length(0.0), // Fallback
+            Dimension::Pixels(px) => Self::length(px),
+            Dimension::Percent(pct) => Self::percent(pct / 100.0),
         }
     }
 }
@@ -277,10 +280,10 @@ impl From<Dimension> for taffy::style::LengthPercentage {
 impl From<RectOffset> for taffy::geometry::Rect<taffy::style::LengthPercentage> {
     fn from(r: RectOffset) -> Self {
         Self {
-            left: taffy::style::LengthPercentage::Length(r.left),
-            right: taffy::style::LengthPercentage::Length(r.right),
-            top: taffy::style::LengthPercentage::Length(r.top),
-            bottom: taffy::style::LengthPercentage::Length(r.bottom),
+            left: taffy::style::LengthPercentage::length(r.left),
+            right: taffy::style::LengthPercentage::length(r.right),
+            top: taffy::style::LengthPercentage::length(r.top),
+            bottom: taffy::style::LengthPercentage::length(r.bottom),
         }
     }
 }
@@ -288,10 +291,10 @@ impl From<RectOffset> for taffy::geometry::Rect<taffy::style::LengthPercentage> 
 impl From<RectOffset> for taffy::geometry::Rect<taffy::style::LengthPercentageAuto> {
     fn from(r: RectOffset) -> Self {
         Self {
-            left: taffy::style::LengthPercentageAuto::Length(r.left),
-            right: taffy::style::LengthPercentageAuto::Length(r.right),
-            top: taffy::style::LengthPercentageAuto::Length(r.top),
-            bottom: taffy::style::LengthPercentageAuto::Length(r.bottom),
+            left: taffy::style::LengthPercentageAuto::length(r.left),
+            right: taffy::style::LengthPercentageAuto::length(r.right),
+            top: taffy::style::LengthPercentageAuto::length(r.top),
+            bottom: taffy::style::LengthPercentageAuto::length(r.bottom),
         }
     }
 }

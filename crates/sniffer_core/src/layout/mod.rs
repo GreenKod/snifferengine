@@ -130,9 +130,9 @@ fn build_taffy_tree(
 
     style.flex_direction = el_style.flex_direction.into();
     style.flex_wrap = el_style.flex_wrap.into();
-    style.justify_content = Some(el_style.justify_content.into());
-    style.align_items = Some(el_style.align_items.into());
-    style.align_content = Some(el_style.align_content.into());
+    style.justify_content = el_style.justify_content.into();
+    style.align_items = el_style.align_items.into();
+    style.align_content = el_style.align_content.into();
 
     style.flex_grow = el_style.flex_grow;
     style.flex_shrink = el_style.flex_shrink;
@@ -165,8 +165,8 @@ fn build_taffy_tree(
         el_style.gap
     };
     style.gap = taffy::geometry::Size {
-        width: LengthPercentage::Length(col_gap),
-        height: LengthPercentage::Length(row_gap),
+        width: LengthPercentage::length(col_gap),
+        height: LengthPercentage::length(row_gap),
     };
 
     // Disable shrinking so items in ScrollView retain their specified height
@@ -200,11 +200,11 @@ fn build_taffy_tree(
             let (w, h) = measurer.measure(text, el_style.text_size);
             if el_style.width == crate::style::Dimension::Auto {
                 style.size.width =
-                    Dimension::Length(w + el_style.padding.left + el_style.padding.right);
+                    Dimension::length(w + el_style.padding.left + el_style.padding.right);
             }
             if el_style.height == crate::style::Dimension::Auto {
                 style.size.height =
-                    Dimension::Length(h + el_style.padding.top + el_style.padding.bottom);
+                    Dimension::length(h + el_style.padding.top + el_style.padding.bottom);
             }
             taffy.new_leaf(style).unwrap()
         }
@@ -224,16 +224,33 @@ fn build_taffy_tree(
             let (w, h) = measurer.measure(&display_text, el_style.text_size);
             if el_style.width == crate::style::Dimension::Auto {
                 style.size.width =
-                    Dimension::Length(w + el_style.padding.left + el_style.padding.right);
+                    Dimension::length(w + el_style.padding.left + el_style.padding.right);
             }
             if el_style.height == crate::style::Dimension::Auto {
                 let h_clamped = h.max(el_style.text_size * 1.5);
                 style.size.height =
-                    Dimension::Length(h_clamped + el_style.padding.top + el_style.padding.bottom);
+                    Dimension::length(h_clamped + el_style.padding.top + el_style.padding.bottom);
             }
             // TextInput must never collapse its height, but allow flex_grow/flex_shrink for width
-            if style.min_size.height == Dimension::Auto {
-                style.min_size.height = style.size.height;
+            if style.min_size.height == taffy::LengthPercentageAuto::auto() {
+                // Mirror the effective height as the minimum so flex siblings
+                // cannot squeeze the input below it. Taffy 0.16 keeps min_size
+                // in LengthPercentageAuto (not Dimension), so mirror from the
+                // engine's own declaration instead of reading taffy back.
+                style.min_size.height = match el_style.height {
+                    crate::style::Dimension::Pixels(px) => taffy::LengthPercentageAuto::length(px),
+                    crate::style::Dimension::Percent(pct) => {
+                        taffy::LengthPercentageAuto::percent(pct)
+                    }
+                    crate::style::Dimension::Auto => {
+                        // Measured content height (clamped) plus vertical padding,
+                        // identical to the size.height derived above.
+                        let floor = h.max(el_style.text_size * 1.5)
+                            + el_style.padding.top
+                            + el_style.padding.bottom;
+                        taffy::LengthPercentageAuto::length(floor)
+                    }
+                };
             }
             // Use Visible overflow so Taffy does not try to constrain content size.
             // draw.rs pushes its own clip rect, so GPU clipping is handled there.
@@ -245,28 +262,28 @@ fn build_taffy_tree(
         }
         Element::Image { .. } => {
             if el_style.width == crate::style::Dimension::Auto {
-                style.size.width = Dimension::Length(100.0);
+                style.size.width = Dimension::length(100.0);
             }
             if el_style.height == crate::style::Dimension::Auto {
-                style.size.height = Dimension::Length(100.0);
+                style.size.height = Dimension::length(100.0);
             }
             taffy.new_leaf(style).unwrap()
         }
         Element::Checkbox { .. } => {
             if el_style.width == crate::style::Dimension::Auto {
-                style.size.width = Dimension::Length(24.0);
+                style.size.width = Dimension::length(24.0);
             }
             if el_style.height == crate::style::Dimension::Auto {
-                style.size.height = Dimension::Length(24.0);
+                style.size.height = Dimension::length(24.0);
             }
             taffy.new_leaf(style).unwrap()
         }
         Element::Slider { .. } | Element::ProgressBar { .. } => {
             if el_style.width == crate::style::Dimension::Auto {
-                style.size.width = Dimension::Length(100.0);
+                style.size.width = Dimension::length(100.0);
             }
             if el_style.height == crate::style::Dimension::Auto {
-                style.size.height = Dimension::Length(24.0);
+                style.size.height = Dimension::length(24.0);
             }
             taffy.new_leaf(style).unwrap()
         }
@@ -284,12 +301,12 @@ fn build_taffy_tree(
                     crate::types::PageIndicatorOrientation::Vertical
                         if el_style.width == crate::style::Dimension::Auto =>
                     {
-                        style.size.width = Dimension::Length(cross_extent);
+                        style.size.width = Dimension::length(cross_extent);
                     }
                     crate::types::PageIndicatorOrientation::Horizontal
                         if el_style.height == crate::style::Dimension::Auto =>
                     {
-                        style.size.height = Dimension::Length(cross_extent);
+                        style.size.height = Dimension::length(cross_extent);
                     }
                     _ => {}
                 }
@@ -379,8 +396,8 @@ pub fn calculate_layout_with_taffy(
     // Create an invisible root style to enforce parent size
     let root_style = Style {
         size: taffy::geometry::Size {
-            width: Dimension::Length(parent_size.width),
-            height: Dimension::Length(parent_size.height),
+            width: Dimension::length(parent_size.width),
+            height: Dimension::length(parent_size.height),
         },
         ..Default::default()
     };
