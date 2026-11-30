@@ -44,6 +44,7 @@ on:
       - "scripts/check.sh"
       - "scripts/update-nix-pins.sh"
       - "scripts/android_parity_gate.sh"
+      - "scripts/nix_pin_age.sh"
       - ".github/workflows/nix.yml"
       # Read-only parity reference for the android gate (never modified).
       - ".github/workflows/check.yml"
@@ -59,6 +60,7 @@ on:
       - "scripts/check.sh"
       - "scripts/update-nix-pins.sh"
       - "scripts/android_parity_gate.sh"
+      - "scripts/nix_pin_age.sh"
       - ".github/workflows/nix.yml"
       # Read-only parity reference for the android gate (never modified).
       - ".github/workflows/check.yml"
@@ -112,6 +114,13 @@ jobs:
       - name: Assert Android Environment Parity (nix ↔ check.yml)
         run: |
           bash scripts/android_parity_gate.sh
+
+      # Stage 4.4 — pins are bumped deliberately, not eagerly; report their
+      # age so staleness is visible. Non-fatal by design (warnings only);
+      # NIX_PIN_AGE_ENFORCE=1 flips it to blocking after a bake-in period.
+      - name: Report Nix Pin Ages (non-fatal)
+        run: |
+          bash scripts/nix_pin_age.sh
 
       - name: Print Trigger Context
         run: |
