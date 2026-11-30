@@ -61,8 +61,9 @@ ENV PATH=/usr/local/cargo/bin:$PATH
 # ubuntu runners, the same lesson encoded in nix/host-deps.nix. GL uses the
 # CI names (libgl1-mesa-*) plus the explicit libegl/libgles split for the
 # wayland/EGL path. Every package name below is verified against the Debian
-# trixie package index (binary-amd64, 2026-11-21). Debian's xvfb package
-# ships the xvfb-run wrapper.
+# trixie package index (binary-amd64, 2026-11-21). Debian's xvfb package ships
+# the xvfb-run wrapper, but the wrapper shells out to xauth — which
+# --no-install-recommends would otherwise drop — so xauth is listed explicitly.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && \
@@ -96,7 +97,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       nodejs \
       python3 \
       git \
-      xvfb
+      xvfb \
+      xauth
 
 # ------------------------------------------------------------------------------
 # toolchain — version-pinned rustup + toolchain from rust-toolchain.toml

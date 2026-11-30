@@ -18,6 +18,17 @@
 set -euo pipefail
 export LC_ALL=C
 
+# xvfb-run needs the wrapper AND xauth (Debian's --no-install-recommends drops
+# the latter). Fail with the remedy instead of xvfb-run's terse error.
+command -v xvfb-run >/dev/null 2>&1 || {
+  printf "gl-smoke: ✗ xvfb-run not found — install the xvfb package (it ships the wrapper)\n" >&2
+  exit 1
+}
+command -v xauth >/dev/null 2>&1 || {
+  printf "gl-smoke: ✗ xauth not found — xvfb-run requires it; rebuild the dev image (it is in the base layer)\n" >&2
+  exit 1
+}
+
 FRAMES="${1:-3}"
 WORKSPACE_DIR="${WORKSPACE:-$(pwd)}"
 SHOT="${SNIFFER_SCREENSHOT_PATH:-${WORKSPACE_DIR}/smoke_screenshot.png}"
