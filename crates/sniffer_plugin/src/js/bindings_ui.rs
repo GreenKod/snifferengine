@@ -107,6 +107,23 @@ fn run_cache_writer(rx: Receiver<CacheWriterMsg>) {
     }
 }
 
+/// Persists `bytes` at `path` without ever exposing a partially written file.
+///
+/// `fs::write` creates/truncates the destination before writing, so a reader
+/// racing the writer (plugin load, or the debounce regression test) can observe
+/// an empty or truncated cache. Writing a sibling temp file and renaming it into
+/// place makes the replacement atomic on the same filesystem.
+fn write_atomic(path: &Path, bytes: &[u8]) {
+    let tmp = path.with_extension("tmp");
+    if std::fs::write(&tmp, bytes).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return;
+    }
+    if std::fs::rename(&tmp, path).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
 /// Serializes the current tree state and writes it to `path`.
 ///
 /// The plugin lock is only held for a handle clone; the (potentially large)
@@ -121,7 +138,7 @@ fn write_tree_snapshot(path: &Path, tree: &SharedUiTree) {
         return;
     };
     if let Ok(bytes) = postcard::to_allocvec(element.as_ref()) {
-        let _ = std::fs::write(path, bytes);
+        write_atomic(path, &bytes);
     }
 }
 
