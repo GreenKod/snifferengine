@@ -27,18 +27,20 @@ use glow::HasContext;
 use sniffer_platform_desktop::window::DesktopWindow;
 
 const VERTEX_SOURCE: &str = "\
-    const vec2[3] POSITIONS = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0)); \
-    in vec2 a_index; \
-    void main() { \
-        gl_Position = vec4(POSITIONS[int(a_index.x)], 0.0, 1.0); \
-    } \
+#version 330 core\n\
+    const vec2[3] POSITIONS = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0)); \n\
+    layout(location = 0) in vec2 a_index; \n\
+    void main() { \n\
+        gl_Position = vec4(POSITIONS[int(a_index.x)], 0.0, 1.0); \n\
+    } \n\
 ";
 
 const FRAGMENT_SOURCE: &str = "\
-    out vec4 o_color; \
-    void main() { \
-        o_color = vec4(0.20, 0.40, 0.80, 1.0); \
-    } \
+#version 330 core\n\
+    layout(location = 0) out vec4 o_color; \n\
+    void main() { \n\
+        o_color = vec4(0.20, 0.40, 0.80, 1.0); \n\
+    } \n\
 ";
 
 /// The exact bytes the center pixel must read back as (± a small tolerance
@@ -119,17 +121,21 @@ fn main() -> Result<(), Box<dyn Error>> {
         gl.use_program(Some(program));
 
         // Render the requested number of frames, varying only the clear
-        // color so the loop honestly exercises repeated draw calls.
+        // color so the loop honestly exercises repeated draw calls. Swap
+        // BETWEEN frames, not after the last one: the readback below must
+        // sample the back buffer that still holds the rendered frame.
         for frame in 0..frames {
             let shade = (frame as f32) / (frames as f32);
             gl.clear_color(0.05 * shade, 0.05 * shade, 0.05 * shade, 1.0);
             gl.clear(glow::COLOR_BUFFER_BIT);
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
-            window.swap_buffers()?;
+            if frame + 1 < frames {
+                window.swap_buffers()?;
+            }
         }
 
-        // Read the framebuffer back BEFORE the final swap and verify the
-        // rendered color at the frame center.
+        // Read the framebuffer back while the final frame is still in the
+        // drawable that was rendered to, then present it.
         let mut pixels = vec![0u8; (width as usize) * (height as usize) * 4];
         gl.read_pixels(
             0,
@@ -140,6 +146,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             glow::UNSIGNED_BYTE,
             glow::PixelPackData::Slice(Some(&mut pixels)),
         );
+        window.swap_buffers()?;
 
         gl.bind_buffer(glow::ARRAY_BUFFER, None);
         gl.bind_vertex_array(None);

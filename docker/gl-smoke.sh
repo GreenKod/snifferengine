@@ -10,8 +10,10 @@
 # Usage (inside the dev container, or on any host with the engine deps):
 #   bash docker/gl-smoke.sh [frame-count]
 #
-# The first run compiles the workspace in release mode; subsequent runs
-# reuse the cargo target cache.
+# Profile selection (GL_SMOKE_PROFILE):
+#   dev      default — reuses the target cache produced by scripts/check.sh,
+#            which is what makes the CI step incremental
+#   release  production-optimized build (slower cold compile)
 # ==============================================================================
 set -euo pipefail
 export LC_ALL=C
@@ -19,6 +21,12 @@ export LC_ALL=C
 FRAMES="${1:-3}"
 WORKSPACE_DIR="${WORKSPACE:-$(pwd)}"
 SHOT="${SNIFFER_SCREENSHOT_PATH:-${WORKSPACE_DIR}/smoke_screenshot.png}"
+PROFILE="${GL_SMOKE_PROFILE:-dev}"
+case "$PROFILE" in
+  dev)     PROFILE_ARGS=() ;;
+  release) PROFILE_ARGS=(--release) ;;
+  *)       printf "gl-smoke: ✗ unknown GL_SMOKE_PROFILE '%s' (dev|release)\n" "$PROFILE" >&2; exit 2 ;;
+esac
 rm -f "$SHOT"
 
 # Force llvmpipe so no GPU is required; xvfb provides the headless X server
@@ -29,7 +37,8 @@ export GALLIUM_DRIVER=llvmpipe
 cd "$WORKSPACE_DIR"
 xvfb-run -a \
   env SNIFFER_SMOKE_TEST_FRAMES="$FRAMES" SNIFFER_SCREENSHOT_PATH="$SHOT" \
-  cargo run --release --locked -p sniffer_platform_desktop --example gl_smoke
+  cargo run ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"} --locked \
+  -p sniffer_platform_desktop --example gl_smoke
 
 # ── Verify the produced screenshot ─────────────────────────────────────────
 [ -s "$SHOT" ] || { printf "gl-smoke: ✗ no screenshot produced\n" >&2; exit 1; }

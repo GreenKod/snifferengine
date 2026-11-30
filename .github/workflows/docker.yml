@@ -6,10 +6,10 @@
 # .github/paths.yaml are never modified, and this workflow never triggers
 # or blocks the consolidated quality workflow.
 #
-# Trigger policy (maintainer decision, 2026-11-21): every push and every
-# PR runs the validation — not only docker-relevant paths — because the
-# in-container gate run (stage 3.3) proves the whole repository against
-# the container environment, so any commit can break it.
+# Trigger policy (maintainer decision, 2026-11-21): every push runs the
+# validation — not only docker-relevant paths — because the in-container
+# gate run (stage 3.3) proves the whole repository against the container
+# environment, so any commit can break it.
 #
 # Stage markers follow vault plan 0002: stages 3.2-3.4 carry the image
 # build (raw docker buildx steps — decided over a third-party build action:
@@ -17,7 +17,9 @@
 # the entrypoint parity smoke, the full in-container gate run, the Android
 # validation, and the digest/size record; stage 3.5 adds the scheduled
 # drift-tracking issue lifecycle; stage 3.6 adds base-image digest drift
-# detection; stage 3.7 keeps the promotion and registry decisions open.
+# detection; stage 3.7 records the promotion/registry policy in ADR 002;
+# stage 4.4 wires the headless GL smoke (stage 2.5) into the gate job as a
+# screenshot-producing step.
 # ==============================================================================
 
 name: SnifferEngine Docker Environment Validation
@@ -97,6 +99,27 @@ jobs:
             --volume "$PWD:/workspace" \
             snifferengine-dev:ci \
             bash ./scripts/check.sh
+
+      # Stage 4.4: the stage 2.5 headless GL smoke wired into the gate job.
+      # The dev profile reuses the target cache that scripts/check.sh just
+      # populated, so this is an incremental compile of one example. xvfb and
+      # llvmpipe (both in the base layer) render without a GPU or display; the
+      # screenshot is uploaded on every outcome for failure diagnosis.
+      - name: Headless GL Smoke (xvfb + llvmpipe)
+        run: |
+          set -eu
+          docker run --rm \
+            --volume "$PWD:/workspace" \
+            snifferengine-dev:ci \
+            bash docker/gl-smoke.sh
+
+      - name: Upload GL Smoke Screenshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gl-smoke-screenshot
+          path: smoke_screenshot.png
+          if-no-files-found: warn
 
       # Fulfills plan stage 1.6's deferred "digest recorded" evidence and
       # gives reviewers an immediate size signal.
@@ -315,7 +338,7 @@ jobs:
             "- current: ${CURRENT_DIGEST}" \
             "- run: ${RUN_URL}" \
             "" \
-            "Update procedure: bump the FROM digest in docker/Dockerfile (the pin-update helper lands with vault plan 0002 stage 4.2) and re-run the validation." \
+            "Update procedure: run \`bash scripts/update-docker-pins.sh\` (vault plan 0002 stage 4.2), which rewrites the FROM digest and re-runs the gates; then review and commit the Dockerfile." \
             > /tmp/digest-drift-body.md
           OPEN_ISSUES=$(gh issue list --label "docker-digest-drift" --state open --json number --jq '.[].number')
           if [ -z "$OPEN_ISSUES" ]; then
