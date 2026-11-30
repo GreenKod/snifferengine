@@ -51,6 +51,10 @@ Evidence at decision time (Docker Hub, 2026-11-21):
 | `rust:1.98.0-slim-bookworm` | active, pushed 2026-08-25 | `sha256:1469a27c125cb5a3aebfa4f4e4665d935b02fb72cc093b2c974b3d740e43f157` |
 | `ubuntu:24.04` | active, pushed 2026-11-20 | `sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289` |
 
+This table is a decision-time snapshot. The authoritative current digest is the
+`FROM` line in `docker/Dockerfile`; routine security refreshes change it without
+reopening this ADR (see §3.1 and the stage 4.2 maintenance script).
+
 ---
 
 ## 3. Specification

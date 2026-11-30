@@ -2,7 +2,7 @@
 # SnifferEngine — development container composition (vault plan 0002 — Stage 1.2)
 # ==============================================================================
 # Usage:
-#   docker compose run --rm dev ./scripts/check.sh   # full 8-gate quality run
+#   docker compose run --rm dev bash ./scripts/check.sh   # full 8-gate quality run
 #   docker compose run --rm dev bash                 # interactive dev shell
 #
 # Design decisions (stage 1.2):

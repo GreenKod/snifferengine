@@ -181,8 +181,11 @@ Pin bumps and maintenance have their own guide:
 Run the local pre-flight verification script before submitting changes:
 
 ```bash
-./scripts/check.sh
+bash ./scripts/check.sh
 ```
+
+> The script is committed without an executable bit (the same convention the
+> consolidated CI follows), so invoke it through `bash` on every platform.
 
 Or run the individual checks manually:
 
@@ -199,6 +202,143 @@ cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 # 4. Run all unit and integration tests
 cargo test --locked --workspace --all-features
 ```
+
+---
+
+## Docker Development Environment
+
+The `docker/` directory packages the complete dependency contract — Debian
+system libraries, the Rust toolchain from [`rust-toolchain.toml`](rust-toolchain.toml),
+and the pinned Android SDK/NDK — into one reproducible image. It is the
+container twin of the Nix shell: pick whichever fits your machine (see
+[Choosing Your Development Environment](CONTRIBUTING.md#choosing-your-development-environment)).
+
+Requirements: Docker Engine 23+ with the Compose v2 plugin (BuildKit is the
+default). No host-side Rust, Android SDK, or system libraries are needed.
+
+### Build and run the quality gates
+
+```bash
+docker compose build
+docker compose run --rm dev bash ./scripts/check.sh
+```
+
+This runs the same 8-gate contract as CI **inside** the image: purity, `fmt`,
+framework JavaScript syntax, workspace compilation, strict `clippy`, tests,
+unused dependencies, and patched-crate freshness. The Android SDK/NDK pins are
+asserted against `.github/workflows/check.yml` before any cross-compilation.
+
+### Interactive shell and hybrid workflow
+
+```bash
+docker compose run --rm dev bash
+```
+
+A productive pattern is **edit on the host, run in the container**: your host
+editor and rust-analyzer stay responsive, while builds, tests, and Android
+cross-checks execute against the exact CI environment.
+
+### Android cross-compilation
+
+The image ships the SDK/NDK versions pinned in `check.yml` (NDK 26.1,
+build-tools 34.0.0, platform android-34) plus the four Rust Android targets and
+`cargo-ndk`:
+
+```bash
+docker compose run --rm dev \
+  cargo ndk --target aarch64-linux-android clippy --locked --workspace --all-targets -- -D warnings
+docker compose run --rm dev bash docker/android-parity.sh   # image-vs-check.yml drift assert
+```
+
+### Headless graphics smoke
+
+The image includes `xvfb` and Mesa's llvmpipe, so the desktop renderer can be
+proven without a GPU or display:
+
+```bash
+docker compose run --rm dev bash docker/gl-smoke.sh
+```
+
+The example renders a full-screen triangle through the production
+`DesktopWindow` stack, reads the framebuffer back, asserts the center pixel,
+and writes `smoke_screenshot.png`. CI runs the same script and uploads the
+screenshot as an artifact.
+
+### Cache volumes
+
+`docker-compose.yml` keeps three named volumes outside the image and outside
+the host filesystem:
+
+| Volume | Container path | Purpose |
+| --- | --- | --- |
+| `cargo-registry` | `/usr/local/cargo/registry` | crates.io downloads |
+| `cargo-git` | `/usr/local/cargo/git` | git dependencies |
+| `dev-target` | `/workspace/target` | container build artifacts (shadows the host `target/`) |
+
+They persist across `run` invocations and are removed with
+`docker compose down -v`. The image itself contains no build caches.
+
+### X11 / Wayland forwarding (interactive windows)
+
+The container starts as root and has no display by default. For desktop GUI
+runs, forward the host socket:
+
+```bash
+# X11 (the container runs as root; grant only that local user)
+xhost +SI:localuser:root
+docker compose run --rm \
+  -e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix:rw dev bash
+xhost -SI:localuser:root
+```
+
+```bash
+# Wayland (compositor-provided socket)
+docker compose run --rm \
+  -e WAYLAND_DISPLAY -e XDG_RUNTIME_DIR=/tmp/runtime-root \
+  -v "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY:/tmp/runtime-root/$WAYLAND_DISPLAY" \
+  dev bash
+```
+
+If hardware acceleration is unavailable or the GL driver misbehaves, force the
+software path with `-e LIBGL_ALWAYS_SOFTWARE=1 -e GALLIUM_DRIVER=llvmpipe` —
+the same configuration the headless smoke uses.
+
+### Pin maintenance
+
+Every external input is pinned: the base image by digest, rustup and
+cmdline-tools by sha256, and the Android pieces against `check.yml`. The helper
+mirrors `scripts/update-nix-pins.sh`:
+
+```bash
+bash scripts/update-docker-pins.sh --verify   # remote hashes + check.yml parity
+bash scripts/update-docker-pins.sh --audit    # fail on floating references
+bash scripts/update-docker-pins.sh            # bump digests/hashes, then run gates
+```
+
+Cadence: the weekly `docker.yml` scheduled run opens a `docker-digest-drift`
+issue when the pinned base digest falls behind upstream. Bump on that signal,
+or at least monthly; security fixes in the base image are the main driver.
+Android pins are bumped in `check.yml` first (the single source of truth), then
+mirrored in the Dockerfile — `--verify` fails loudly if the two disagree.
+
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `entrypoint: ✗ … declares X but this image ships Y` | The repository moved ahead of a stale image | `docker compose build` (or `--no-cache` if the layer is corrupt) |
+| `entrypoint: ✗ rust-toolchain.toml … not installed` | Toolchain changed in the toml | `docker compose build` — the image installs the toml channel, never a copy |
+| `manifest unknown` / digest pull failure | The pinned base digest was retired upstream | `bash scripts/update-docker-pins.sh` |
+| `android-parity: ✗ NDK drift` | Dockerfile and `check.yml` pins disagree | Bump the pin in `check.yml`, mirror it in `docker/Dockerfile`, then rebuild |
+| `cannot open display` / X11 permission denied | No socket mount or missing `xhost` grant | Follow the X11/Wayland section above; or use the headless smoke |
+| `xvfb-run: error: xauth command not found` | Image predates the explicit `xauth` package that `xvfb-run` requires | `docker compose build` |
+| `bash: ./scripts/check.sh: Permission denied` | The script is intentionally not executable in git | Prefix with `bash` (`bash ./scripts/check.sh`) |
+| `detected dubious ownership in repository` | Custom mount layout without the safe-directory entry | Rebuild the image; the `dev` stage configures `/workspace` globally |
+| Build runs out of disk | Image (~4–5 GB) plus caches | `docker system df`, then `docker builder prune` / `docker compose down -v` |
+
+The environment is validated continuously by the standalone
+[`docker.yml`](.github/workflows/docker.yml) workflow: every push runs the full
+in-container gate contract and Android cross-checks, while scheduled runs track
+environment and base-digest drift through labeled issues.
 
 ---
 
