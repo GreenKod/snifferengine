@@ -41,9 +41,42 @@ manual path must match its channel exactly.
 
 ---
 
+### Nix Environment (one command)
+
+The full environment — pinned Rust 1.98.0 (from `rust-toolchain.toml`),
+every system library, and the tooling `scripts/check.sh` needs — is
+expressed in Nix and verified continuously by CI:
+
+```bash
+nix-shell                        # host development environment
+nix-shell shell-android.nix      # optional: pinned Android SDK/NDK cross environment
+```
+
+The shell hook asserts toolchain parity on entry, so contributions are
+built with the exact toolchain CI uses. Maintenance and pin-bump
+procedure: [`nix/README.md`](nix/README.md); usage and a troubleshooting
+table: the "Development Environment (Nix)" section of the
+[README](README.md).
+
+### Docker Environment
+
+The `docker/` directory packages the same toolchain, system libraries, and
+Android SDK/NDK into a digest-pinned image. Build, cache-volume, Android, and
+GUI-forwarding details live in the
+[Docker Development Environment](README.md#docker-development-environment)
+section; the gate entry point is:
+
+```bash
+docker compose run --rm dev bash ./scripts/check.sh
+```
+
+---
+
 ## Manual Setup (Fallback)
 
 ### Prerequisites
+
+Without Docker or Nix, install the prerequisites yourself:
 
 1. **Rust Toolchain**: Rust 1.98.0 (supporting Rust 2024 edition), automatically configured via [`rust-toolchain.toml`](rust-toolchain.toml).
 2. **Desktop Dependencies (Linux)**:
@@ -51,6 +84,8 @@ manual path must match its channel exactly.
 3. **Android NDK Cross-Compilation (Optional)**:
    - Android NDK r26+ and `cargo-ndk`; the exact NDK / build-tools / platform versions are pinned in [`.github/workflows/check.yml`](.github/workflows/check.yml).
 
+Both maintained environments (Nix and Docker) are re-proven by CI on every
+change; manual setups can drift silently.
 
 ### Running Tests
 

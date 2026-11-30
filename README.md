@@ -137,6 +137,45 @@ SnifferUI.onDismiss("close_sheet", () => {
 
 ---
 
+## Development Environment (Nix)
+
+One command, everything included, nothing floating:
+
+```bash
+nix-shell                            # host environment: pinned Rust 1.98.0 (parsed
+                                     # from rust-toolchain.toml), GL/X11/Wayland
+                                     # libraries, build tools, check.sh runtime
+nix-shell --run "cargo test"         # one command inside, no interactive shell
+nix-shell shell-android.nix          # Android cross environment: pinned SDK/NDK
+                                     # (26.1.10909125), ANDROID_* + BINDGEN exports
+```
+
+Both shells hard-assert on entry that `rustc`/`cargo`/`cargo-clippy`
+resolve into the pinned toolchain, so a host toolchain cannot silently
+shadow the environment. CI proves the whole thing continuously:
+[`.github/workflows/nix.yml`](.github/workflows/nix.yml) runs the full
+`scripts/check.sh` inside `nix-shell --pure` on every change to the Nix
+surface and weekly on a schedule.
+
+**direnv (optional):** with direnv + nix-direnv installed, an `.envrc`
+containing `use nix` (or `use nix shell-android.nix`) activates the
+environment automatically on `cd`.
+
+Pin bumps and maintenance have their own guide:
+[`nix/README.md`](nix/README.md).
+
+### Troubleshooting
+
+| Symptom | Meaning / fix |
+| ------- | ------------- |
+| `Toolchain parity FAILED` or `Toolchain resolution FAILED` on shell entry | A host toolchain is shadowing the pinned one; the hook prints expected vs resolved. Run builds inside `nix-shell`, not on the host PATH. |
+| `error: toolchain '1.98.0-…' is not installed` (a rustup message) | A rustup shim was reached — cargo consults `$CARGO_HOME/bin` before `PATH`. The shell hook neutralizes this; seeing the error means the command ran **outside** the Nix shell. |
+| `NDK layout missing at …` on entering the android shell | The composed SDK lacks the NDK layout. Check the pinned versions against CI: `bash scripts/android_parity_gate.sh`. |
+| Android SDK license / unfree error | The SDK needs `allowUnfree` + `android_sdk.accept_license`, centralized in `shell-android.nix` config — do not remove them. |
+| `hash mismatch` when Nix downloads a pin | A hand-edited hash. `fetchTarball` verifies the NAR hash of the unpacked tree; regenerate pins with `bash scripts/update-nix-pins.sh`, never by hand. |
+
+---
+
 ## Development & Quality Checks
 
 Run the local pre-flight verification script before submitting changes:
