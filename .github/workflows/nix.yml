@@ -358,6 +358,9 @@ jobs:
         if: contains(needs.*.result, 'failure')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # No checkout in this job (deliberately): gh needs the repo
+          # context from somewhere other than a local git clone.
+          GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           # Ensure the tracker label exists (idempotent).
@@ -390,6 +393,9 @@ jobs:
         if: contains(needs.*.result, 'failure') == false && contains(needs.*.result, 'cancelled') == false
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # No checkout in this job (deliberately): gh needs the repo
+          # context from somewhere other than a local git clone.
+          GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           OPEN_ISSUES=$(gh issue list --label "nix-environment-drift" --state open --json number --jq '.[].number')
