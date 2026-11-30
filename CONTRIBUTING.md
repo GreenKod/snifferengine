@@ -24,13 +24,35 @@ All engine mechanisms must be parameterized via declarative AST properties (`Ele
 
 ## Development Setup
 
-### Prerequisites
+### Recommended: the Nix Environment (one command)
+
+The full environment — pinned Rust 1.98.0 (from `rust-toolchain.toml`),
+every system library, and the tooling `scripts/check.sh` needs — is
+expressed in Nix and verified continuously by CI:
+
+```bash
+nix-shell                        # host development environment
+nix-shell shell-android.nix      # optional: pinned Android SDK/NDK cross environment
+```
+
+The shell hook asserts toolchain parity on entry, so contributions are
+built with the exact toolchain CI uses. Maintenance and pin-bump
+procedure: [`nix/README.md`](nix/README.md); usage and a troubleshooting
+table: the "Development Environment (Nix)" section of the
+[README](README.md).
+
+### Manual Installation (documented fallback)
+
+Without Nix, install the prerequisites yourself:
 
 1. **Rust Toolchain**: Rust 1.98.0 (supporting Rust 2024 edition), automatically configured via [`rust-toolchain.toml`](rust-toolchain.toml).
 2. **Desktop Dependencies (Linux)**:
    - `libx11-dev`, `libxkbcommon-dev`, `libwayland-dev`, `libgl1-mesa-dev`, `libgtk-3-dev`, `libasound2-dev`, `pkg-config`, `cmake`.
 3. **Android NDK Cross-Compilation (Optional)**:
    - Android NDK r26+ and `cargo-ndk`.
+
+The Nix path is the recommended one because CI re-proves it end-to-end
+on every change; manual setups can drift silently.
 
 
 ### Running Tests
