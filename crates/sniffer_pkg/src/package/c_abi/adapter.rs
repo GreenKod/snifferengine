@@ -2,12 +2,39 @@ use super::types::{SnifferPackageDescriptorV1, SnifferSlice};
 use crate::error::PackageError;
 use crate::package::{LauncherPackage, MemoryTrimLevel, PackageKind, PackageMeta};
 use sniffer_core::vault::DataVault;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// Process-wide interner for package IDs.
+///
+/// [`PackageMeta::id`] is a `&'static str` so metadata lookups stay
+/// allocation-free on the render hot path. Interning guarantees each unique
+/// package ID is leaked exactly **once**, no matter how many times a package is
+/// loaded or reloaded — the previous `Box::leak` leaked on every load.
+static PACKAGE_ID_INTERNER: OnceLock<Mutex<HashMap<String, &'static str>>> = OnceLock::new();
+
+fn intern_package_id(id: &str) -> &'static str {
+    let interner = PACKAGE_ID_INTERNER.get_or_init(|| Mutex::new(HashMap::new()));
+    // Recover from a poisoned mutex: the map is still structurally valid, and
+    // returning a dangling static would be far worse than continuing.
+    let mut guard = interner
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(&existing) = guard.get(id) {
+        return existing;
+    }
+    let interned: &'static str = Box::leak(id.to_string().into_boxed_str());
+    guard.insert(id.to_string(), interned);
+    interned
+}
 
 /// Safe RAII wrapper for dynamic libraries loaded through the C ABI v1 contract.
 ///
 /// Ensures memory isolation by invoking `vtable.destroy(instance)` in the
 /// guest library's memory space when the package is unloaded/dropped.
+///
+/// ABI v1 models **services only** — its vtable has no render hook, so widget
+/// descriptors are rejected. Dynamic widgets require a future ABI v2.
 pub struct CApiPackageAdapter {
     descriptor: SnifferPackageDescriptorV1,
     meta: PackageMeta,
@@ -19,10 +46,17 @@ unsafe impl Sync for CApiPackageAdapter {}
 impl CApiPackageAdapter {
     /// Constructs an adapter after verifying descriptor compatibility and validity.
     ///
+    /// `kind` comes from the package manifest (ADR 002 makes the manifest the
+    /// authoritative source). Only [`PackageKind::Service`] is accepted under
+    /// C ABI v1.
+    ///
     /// # Errors
     /// Returns [`PackageError::DynLoad`] or [`PackageError::Init`] if the descriptor
-    /// is invalid or incompatible.
-    pub fn new(descriptor: SnifferPackageDescriptorV1) -> Result<Self, PackageError> {
+    /// is invalid, incompatible, or describes a kind v1 cannot host.
+    pub fn new(
+        descriptor: SnifferPackageDescriptorV1,
+        kind: PackageKind,
+    ) -> Result<Self, PackageError> {
         if !descriptor.header.is_compatible() {
             return Err(PackageError::DynLoad(format!(
                 "Incompatible package header: magic={:?}, abi_version={}",
@@ -36,17 +70,23 @@ impl CApiPackageAdapter {
             ));
         }
 
-        let pkg_id_str = unsafe { descriptor.header.package_id.as_str() }
+        let pkg_id = unsafe { descriptor.header.package_id.as_str() }
             .ok_or_else(|| PackageError::DynLoad("Invalid UTF-8 in package_id".to_string()))?;
 
+        if kind != PackageKind::Service {
+            return Err(PackageError::DynLoad(format!(
+                "package '{pkg_id}' declared kind {kind:?}; C ABI v1 supports services only (widgets require ABI v2)"
+            )));
+        }
+
         let meta = PackageMeta {
-            id: Box::leak(pkg_id_str.to_string().into_boxed_str()),
+            id: intern_package_id(pkg_id),
             version: (
                 descriptor.header.version_major,
                 descriptor.header.version_minor,
                 descriptor.header.version_patch,
             ),
-            kind: PackageKind::Service,
+            kind,
         };
 
         Ok(Self { descriptor, meta })

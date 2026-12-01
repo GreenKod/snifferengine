@@ -25,12 +25,15 @@ type PackageCreateV1Fn = unsafe extern "C" fn() -> *mut crate::package::SnifferP
 
 /// Load a package implementing the C ABI v1 contract from a shared library.
 ///
+/// `kind` comes from the manifest; C ABI v1 only hosts [`PackageKind::Service`].
+///
 /// # Safety
 /// Caller guarantees that `path` points to a valid dynamic library.
 #[cfg(feature = "dynamic")]
 pub unsafe fn load_c_abi_package(
     path: &Path,
     symbol_name: Option<&str>,
+    kind: crate::package::PackageKind,
 ) -> Result<
     (
         std::sync::Arc<dyn crate::package::LauncherPackage>,
@@ -66,7 +69,7 @@ pub unsafe fn load_c_abi_package(
     }
 
     let descriptor = unsafe { *descriptor_ptr };
-    let adapter = crate::package::CApiPackageAdapter::new(descriptor)?;
+    let adapter = crate::package::CApiPackageAdapter::new(descriptor, kind)?;
     let arc: std::sync::Arc<dyn crate::package::LauncherPackage> = std::sync::Arc::new(adapter);
 
     Ok((arc, DynamicHandle { _lib: lib }))
