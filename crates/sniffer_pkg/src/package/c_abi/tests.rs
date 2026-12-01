@@ -3,7 +3,7 @@ use super::types::{
     SNIFFER_PKG_ABI_VERSION_1, SNIFFER_PKG_MAGIC, SnifferPackageDescriptorV1, SnifferPackageHeader,
     SnifferPackageVTableV1, SnifferSlice,
 };
-use crate::package::LauncherPackage;
+use crate::package::{LauncherPackage, PackageKind};
 use sniffer_core::vault::DataVault;
 use std::sync::Arc;
 
@@ -105,7 +105,8 @@ fn test_c_abi_adapter_lifecycle_and_destroy() {
     }
 
     {
-        let mut adapter = CApiPackageAdapter::new(descriptor).expect("valid descriptor");
+        let mut adapter =
+            CApiPackageAdapter::new(descriptor, PackageKind::Service).expect("valid descriptor");
         assert_eq!(adapter.meta().id, "com.test.adapter");
         assert_eq!(adapter.meta().version, (1, 2, 3));
 
@@ -152,6 +153,67 @@ fn test_c_abi_adapter_rejects_incompatible_magic_and_version() {
         instance: 0x1234 as *mut std::ffi::c_void,
     };
 
-    let err = CApiPackageAdapter::new(descriptor);
+    let err = CApiPackageAdapter::new(descriptor, PackageKind::Service);
     assert!(err.is_err());
+}
+
+unsafe extern "C" fn noop_destroy(_ctx: *mut std::ffi::c_void) {}
+
+/// Builds a valid v1 service descriptor without touching the shared mock state.
+fn service_descriptor(package_id: &'static str) -> SnifferPackageDescriptorV1 {
+    SnifferPackageDescriptorV1 {
+        header: SnifferPackageHeader {
+            magic: SNIFFER_PKG_MAGIC,
+            abi_version: SNIFFER_PKG_ABI_VERSION_1,
+            package_id: SnifferSlice::from_str(package_id),
+            version_major: 1,
+            version_minor: 0,
+            version_patch: 0,
+            reserved: 0,
+        },
+        vtable: SnifferPackageVTableV1 {
+            init: mock_init,
+            update: mock_update,
+            trim_memory: mock_trim,
+            method_call: mock_method,
+            destroy: noop_destroy,
+        },
+        instance: 0x1234 as *mut std::ffi::c_void,
+    }
+}
+
+#[test]
+fn test_c_abi_adapter_rejects_widget_and_hybrid_kinds() {
+    for kind in [PackageKind::Widget, PackageKind::Hybrid] {
+        let err = CApiPackageAdapter::new(service_descriptor("com.test.kind"), kind)
+            .err()
+            .expect("ABI v1 must reject non-service descriptors");
+        let msg = err.to_string();
+        assert!(
+            msg.contains("services only") && msg.contains("ABI v2"),
+            "unexpected rejection message for {kind:?}: {msg}"
+        );
+    }
+}
+
+#[test]
+fn test_c_abi_adapter_interns_package_id_across_reloads() {
+    let descriptor = service_descriptor("com.test.interned");
+    let first = CApiPackageAdapter::new(descriptor, PackageKind::Service)
+        .expect("valid service descriptor");
+    assert_eq!(first.meta().id, "com.test.interned");
+    assert_eq!(first.meta().kind, PackageKind::Service);
+    let interned_ptr = first.meta().id.as_ptr();
+
+    // Simulate repeated load/unload cycles of the same package. Before the
+    // interner, each cycle leaked a fresh String via Box::leak.
+    for _ in 0..64 {
+        let adapter = CApiPackageAdapter::new(descriptor, PackageKind::Service)
+            .expect("valid service descriptor");
+        assert_eq!(
+            adapter.meta().id.as_ptr(),
+            interned_ptr,
+            "repeated loads must reuse the interned package id instead of leaking a new one"
+        );
+    }
 }

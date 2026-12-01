@@ -19,6 +19,7 @@ pub fn load_manifest_into_registry(
     #[cfg(feature = "dynamic")]
     {
         use crate::manifest::ManifestPackageKind;
+        use crate::package::PackageKind;
 
         let lib_name = manifest
             .entry
@@ -105,7 +106,11 @@ pub fn load_manifest_into_registry(
             ManifestPackageKind::Service => {
                 // Prioritize C ABI v1 loader
                 let c_abi_res = unsafe {
-                    crate::loader::load_c_abi_package(&lib_path, Some(&manifest.entry.symbol))
+                    crate::loader::load_c_abi_package(
+                        &lib_path,
+                        Some(&manifest.entry.symbol),
+                        PackageKind::Service,
+                    )
                 };
                 match c_abi_res {
                     Ok((pkg, handle)) => {
