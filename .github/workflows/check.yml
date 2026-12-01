@@ -227,7 +227,7 @@ jobs:
   # macOS verification on Apple Silicon
   validate-macos-aarch64:
     name: macOS (Quality & Build)
-    runs-on: macos-latest
+    runs-on: macos-15
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.source == 'true' || needs.changes.outputs.ci == 'true'
     steps:
