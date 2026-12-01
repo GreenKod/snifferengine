@@ -1,6 +1,7 @@
 pub mod idle;
 pub mod image_loader;
 pub mod input;
+pub mod render_messages;
 
 #[cfg(target_os = "android")]
 pub mod app;

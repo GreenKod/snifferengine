@@ -1,4 +1,5 @@
-use super::bridge::{RenderMessage, SharedRenderState, collect_layout_rects};
+use super::bridge::{SharedRenderState, collect_layout_rects};
+use crate::render_messages::{RenderMessage, RenderMessageKind, classify, next_non_redraw};
 use crate::window::EglContextState;
 use android_activity::AndroidApp;
 use obfstr::obfstr;
@@ -7,6 +8,54 @@ use sniffer_pkg::PackageRegistry;
 use sniffer_render::draw::draw_ui_with_physics;
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
+
+/// Creates the EGL state on first use and binds `ptr` as the window.
+/// Returns `true` only when the window is bound.
+fn bind_window(egl_state: &mut Option<EglContextState>, ptr: usize) -> bool {
+    if egl_state.is_none() {
+        match EglContextState::new() {
+            Ok(state) => *egl_state = Some(state),
+            Err(e) => {
+                dev_err!("{}: {e}", obfstr!("[EGL Error] Failed to create EGL state"));
+                return false;
+            }
+        }
+    }
+
+    let Some(egl) = egl_state.as_mut() else {
+        return false;
+    };
+
+    if let Err(e) = egl.bind_window(ptr as *mut std::ffi::c_void) {
+        dev_err!("{}: {e}", obfstr!("[EGL Error] Failed to bind window"));
+        false
+    } else {
+        dev_log!("{}", obfstr!("[EGL] Window successfully bound to EGL"));
+        true
+    }
+}
+
+fn unbind_window(egl_state: &mut Option<EglContextState>) {
+    if let Some(egl) = egl_state.as_mut() {
+        egl.unbind();
+    }
+}
+
+fn trim_packages(pkg_registry: &Arc<RwLock<PackageRegistry>>) {
+    if let Ok(reg) = pkg_registry.read() {
+        reg.trim_memory(sniffer_pkg::MemoryTrimLevel::Critical);
+    }
+}
+
+fn unload_packages(pkg_registry: &Arc<RwLock<PackageRegistry>>) {
+    if let Ok(mut reg) = pkg_registry.write() {
+        reg.unload_all();
+    }
+}
+
+fn refresh_state(shared: &Arc<RwLock<Arc<SharedRenderState>>>) -> Arc<SharedRenderState> {
+    shared.read().unwrap().clone()
+}
 
 #[allow(clippy::too_many_lines)]
 pub fn spawn_render_thread(
@@ -41,57 +90,37 @@ pub fn spawn_render_thread(
             let mut needs_draw = false;
 
             while let Ok(msg) = render_rx.try_recv() {
-                match msg {
-                    RenderMessage::InitWindow(ptr, _w, _h) => {
-                        if egl_state.is_none() {
-                            match EglContextState::new() {
-                                Ok(s) => egl_state = Some(s),
-                                Err(e) => dev_err!(
-                                    "{}: {e}",
-                                    obfstr!("[EGL Error] Failed to create EGL state")
-                                ),
-                            }
-                        }
-                        if let Some(ref mut egl) = egl_state {
-                            if let Err(e) = egl.bind_window(ptr as *mut std::ffi::c_void) {
-                                dev_err!("{}: {e}", obfstr!("[EGL Error] Failed to bind window"));
-                            } else {
-                                dev_log!("{}", obfstr!("[EGL] Window successfully bound to EGL"));
-                                is_window_bound = true;
-                                needs_draw = true;
-                            }
+                match classify(msg) {
+                    RenderMessageKind::InitWindow(ptr) => {
+                        if bind_window(&mut egl_state, ptr) {
+                            is_window_bound = true;
+                            needs_draw = true;
                         }
                     }
-                    RenderMessage::WindowResized(_ptr, _w, _h) => {
+                    RenderMessageKind::WindowResized => {
                         is_window_bound = true;
                         needs_draw = true;
                     }
-                    RenderMessage::TerminateWindow(ack) => {
-                        if let Some(ref mut egl) = egl_state {
-                            egl.unbind();
-                        }
+                    RenderMessageKind::TerminateWindow(ack) => {
+                        unbind_window(&mut egl_state);
                         is_window_bound = false;
                         if let Some(ch) = ack {
                             let _ = ch.send(());
                         }
                     }
-                    RenderMessage::LowMemory => {
-                        if let Some(ref mut egl) = egl_state {
-                            if let Some(ref mut renderer) = egl.renderer {
-                                renderer.trim_memory();
-                            }
+                    RenderMessageKind::LowMemory => {
+                        if let Some(renderer) =
+                            egl_state.as_mut().and_then(|egl| egl.renderer.as_mut())
+                        {
+                            renderer.trim_memory();
                         }
-                        if let Ok(reg) = pkg_registry.read() {
-                            reg.trim_memory(sniffer_pkg::MemoryTrimLevel::Critical);
-                        }
+                        trim_packages(&pkg_registry);
                     }
-                    RenderMessage::Destroy => {
-                        if let Ok(mut reg) = pkg_registry.write() {
-                            reg.unload_all();
-                        }
+                    RenderMessageKind::Destroy => {
+                        unload_packages(&pkg_registry);
                         return;
                     }
-                    RenderMessage::RequestRedraw => {
+                    RenderMessageKind::RequestRedraw => {
                         needs_draw = true;
                     }
                 }
@@ -105,45 +134,21 @@ pub fn spawn_render_thread(
                     let _ = ch.send(());
                 }
                 if let Ok(msg) = render_rx.recv() {
-                    match msg {
-                        RenderMessage::InitWindow(ptr, _w, _h) => {
-                            if egl_state.is_none() {
-                                match EglContextState::new() {
-                                    Ok(s) => egl_state = Some(s),
-                                    Err(e) => dev_err!(
-                                        "{}: {e}",
-                                        obfstr!("[EGL Error] Failed to create EGL state")
-                                    ),
-                                }
-                            }
-                            if let Some(ref mut egl) = egl_state {
-                                if let Err(e) = egl.bind_window(ptr as *mut std::ffi::c_void) {
-                                    dev_err!(
-                                        "{}: {e}",
-                                        obfstr!("[EGL Error] Failed to bind window")
-                                    );
-                                } else {
-                                    dev_log!(
-                                        "{}",
-                                        obfstr!("[EGL] Window successfully bound to EGL")
-                                    );
-                                    is_window_bound = true;
-                                }
+                    match classify(msg) {
+                        RenderMessageKind::InitWindow(ptr) => {
+                            if bind_window(&mut egl_state, ptr) {
+                                is_window_bound = true;
                             }
                         }
-                        RenderMessage::TerminateWindow(ack) => {
-                            if let Some(ref mut egl) = egl_state {
-                                egl.unbind();
-                            }
+                        RenderMessageKind::TerminateWindow(ack) => {
+                            unbind_window(&mut egl_state);
                             is_window_bound = false;
                             if let Some(ch) = ack {
                                 let _ = ch.send(());
                             }
                         }
-                        RenderMessage::Destroy => {
-                            if let Ok(mut reg) = pkg_registry.write() {
-                                reg.unload_all();
-                            }
+                        RenderMessageKind::Destroy => {
+                            unload_packages(&pkg_registry);
                             return;
                         }
                         _ => {}
@@ -227,39 +232,35 @@ pub fn spawn_render_thread(
                     }
 
                     if !needs_draw {
-                        if let Ok(msg) = render_rx.recv_timeout(Duration::from_millis(16)) {
-                            match msg {
-                                RenderMessage::RequestRedraw => {
-                                    needs_draw = true;
-                                    while matches!(
-                                        render_rx.try_recv(),
-                                        Ok(RenderMessage::RequestRedraw)
-                                    ) {}
-                                    current_state = shared_render_state.read().unwrap().clone();
-                                }
-                                RenderMessage::WindowResized(_ptr, _w, _h) => {
-                                    needs_draw = true;
-                                    current_state = shared_render_state.read().unwrap().clone();
-                                }
-                                RenderMessage::LowMemory => {
-                                    renderer.trim_memory();
-                                    if let Ok(reg) = pkg_registry.read() {
-                                        reg.trim_memory(
-                                            sniffer_pkg::package::MemoryTrimLevel::Critical,
-                                        );
+                        if let Ok(first) = render_rx.recv_timeout(Duration::from_millis(16)) {
+                            let mut pending = Some(first);
+                            while let Some(msg) = pending.take() {
+                                match classify(msg) {
+                                    RenderMessageKind::RequestRedraw => {
+                                        needs_draw = true;
+                                        // Drain queued redraws but keep the first
+                                        // non-redraw message for the next pass.
+                                        pending = next_non_redraw(&render_rx);
+                                        current_state = refresh_state(&shared_render_state);
                                     }
-                                }
-                                RenderMessage::TerminateWindow(ack) => {
-                                    pending_ack = ack;
-                                    is_window_bound = false;
-                                }
-                                RenderMessage::Destroy => {
-                                    if let Ok(mut reg) = pkg_registry.write() {
-                                        reg.unload_all();
+                                    RenderMessageKind::WindowResized => {
+                                        needs_draw = true;
+                                        current_state = refresh_state(&shared_render_state);
                                     }
-                                    return;
+                                    RenderMessageKind::LowMemory => {
+                                        renderer.trim_memory();
+                                        trim_packages(&pkg_registry);
+                                    }
+                                    RenderMessageKind::TerminateWindow(ack) => {
+                                        pending_ack = ack;
+                                        is_window_bound = false;
+                                    }
+                                    RenderMessageKind::Destroy => {
+                                        unload_packages(&pkg_registry);
+                                        return;
+                                    }
+                                    RenderMessageKind::InitWindow(_) => {}
                                 }
-                                RenderMessage::InitWindow(..) => {}
                             }
                         }
                         if !is_window_bound || !needs_draw {
