@@ -249,29 +249,40 @@ fn repeated_event_dispatch_cycles_do_not_leak_js_heap() {
 fn memory_cap_halts_runaway_allocation_and_gc_recovers() {
     let engine = create_engine(Some(DEFAULT_JS_MEMORY_LIMIT)).expect("engine");
 
-    engine.context.with(|ctx| {
-        // An allocation storm must stop through a JS exception (or the
-        // interrupt handler), never through an engine abort.
-        let outcome: String = ctx
-            .eval(
-                r#"
-                var sink = [];
-                try {
-                    for (var i = 0; i < 100000; i++) {
-                        sink.push(new Array(1024).fill("stress"));
-                    }
-                    "completed";
-                } catch (e) {
-                    "halted: " + e;
+    let outcome = engine.context.with(|ctx| {
+        ctx.eval::<String, _>(
+            r#"
+            var sink = [];
+            try {
+                for (var i = 0; i < 100000; i++) {
+                    sink.push(new Array(1024).fill("stress"));
                 }
-                "#,
-            )
-            .expect("runaway allocation must not abort the engine");
-        assert_ne!(
-            outcome, "completed",
-            "the memory cap must halt a runaway allocation inside the sandbox"
-        );
+                "completed";
+            } catch (e) {
+                // A literal keeps the catch handler allocation-free, so the
+                // cap cannot be hit again while building the halt message.
+                "halted";
+            }
+            "#,
+        )
     });
+
+    match outcome {
+        // The allocator hit the cap while the script's try/catch was active.
+        Ok(value) => assert_ne!(
+            value, "completed",
+            "the memory cap must halt a runaway allocation inside the sandbox"
+        ),
+        // Some allocators (observed on macOS) surface the OOM as an uncaught
+        // QuickJS exception instead of a catchable JS error. The engine still
+        // returned normally; only a process abort would be a failure.
+        Err(rquickjs::Error::Exception | rquickjs::Error::Allocation) => {
+            engine.context.with(|ctx| {
+                let _ = ctx.catch();
+            });
+        }
+        Err(other) => panic!("unexpected error from the allocation storm: {other}"),
+    }
 
     engine.runtime.run_gc();
     let cap = i64::try_from(DEFAULT_JS_MEMORY_LIMIT).expect("cap fits i64");
