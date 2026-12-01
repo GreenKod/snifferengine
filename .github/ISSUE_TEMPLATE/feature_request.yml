@@ -17,7 +17,7 @@ body:
         - "Declarative UI & Physics (sniffer_core, Layout, ScrollView, Spring Animations)"
         - "Rendering Engine (sniffer_render, Glow/OpenGL, Shaders, Font Atlas, Blur)"
         - "Plugin Runtime & SnifferUI Framework (sniffer_plugin, QuickJS, framework/)"
-        - "Native Dynamic Packages (sniffer_pkg, C ABI, shared libraries)"
+        - "Native Dynamic Services (sniffer_pkg, C ABI v1, shared libraries)"
         - "Platform Backends (sniffer_platform_android, sniffer_platform_desktop)"
         - "Developer Experience (DevKit HUD, hot-reload, diagnostics)"
     validations:

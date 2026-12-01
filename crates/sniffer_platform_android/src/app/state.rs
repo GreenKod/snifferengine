@@ -71,7 +71,7 @@ impl LayoutCacheState {
     }
 }
 
-/// Houses plugin engine, dynamic packages, animations, and IPC communication buses.
+/// Houses the plugin engine, package registry, animations, and IPC communication buses.
 pub struct RuntimeServices {
     pub event_bus: EventBus,
     pub style_map: StyleMap,
