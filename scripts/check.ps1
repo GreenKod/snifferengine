@@ -63,12 +63,20 @@ try {
     cargo fmt --all --check
     Write-Host "[OK] Code formatting is clean." -ForegroundColor Green
 
-    # 3. Framework JavaScript Syntax
-    Print-Header -Title "3/8: Checking Framework JavaScript Syntax"
+    # 3. Framework JavaScript Syntax & Bundle Drift
+    Print-Header -Title "3/8: Checking Framework JavaScript Syntax & Bundle Drift"
     if (Get-Command node -ErrorAction SilentlyContinue) {
-        node --check framework/core.js
-        node --check framework/sniffer_ui.js
-        Write-Host "[OK] Framework JavaScript syntax is clean." -ForegroundColor Green
+        Get-ChildItem framework/*.js | ForEach-Object {
+            node --check $_.FullName
+            if ($LASTEXITCODE -ne 0) {
+                throw "node --check failed for $($_.Name)"
+            }
+        }
+        node scripts/build_framework.mjs --check
+        if ($LASTEXITCODE -ne 0) {
+            throw "framework/sniffer_ui.js is out of date; run node scripts/build_framework.mjs"
+        }
+        Write-Host "[OK] Framework JavaScript syntax and bundle are clean." -ForegroundColor Green
     }
 
     # 4. Workspace Cargo Check

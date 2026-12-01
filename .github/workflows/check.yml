@@ -78,10 +78,12 @@ jobs:
       - name: Check Formatting (cargo fmt)
         run: cargo fmt --all --check
 
-      - name: Verify SnifferUI Framework JS Syntax
+      - name: Verify SnifferUI Framework JS Syntax and Bundle Drift
         run: |
-          node --check framework/core.js
-          node --check framework/sniffer_ui.js
+          for f in framework/*.js; do
+            node --check "$f"
+          done
+          node scripts/build_framework.mjs --check
 
       - name: Run Typos Spell Check
         uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
