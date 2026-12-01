@@ -15,7 +15,7 @@ license = "Apache-2.0"
 min_engine_version = "0.1.0"
 
 [entry]
-symbol = "_sniffer_pkg_create"
+symbol = "sniffer_package_v1_create"
 library_name = "pkg_perfmon"
 
 [permissions]
@@ -30,7 +30,7 @@ system = ["system.metrics", "system.storage"]
     assert_eq!(manifest.package.name, "System Performance Monitor");
     assert_eq!(manifest.package.version, "0.1.0");
     assert_eq!(manifest.package.kind, ManifestPackageKind::Service);
-    assert_eq!(manifest.entry.symbol, "_sniffer_pkg_create");
+    assert_eq!(manifest.entry.symbol, "sniffer_package_v1_create");
     assert_eq!(manifest.entry.library_name.as_deref(), Some("pkg_perfmon"));
     assert_eq!(
         manifest.permissions.system,

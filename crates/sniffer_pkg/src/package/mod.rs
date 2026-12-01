@@ -96,17 +96,16 @@ pub enum MemoryTrimLevel {
 ///
 /// # Dynamic ABI
 ///
-/// When compiled as a `cdylib` for runtime loading, the concrete type
-/// implementing this trait must also export:
+/// When compiled as a `cdylib` for runtime loading, the crate exports the
+/// ADR 001 C ABI v1 descriptor:
 ///
 /// ```ignore
-/// #[no_mangle]
-/// pub unsafe extern "C" fn pkg_create() -> *mut Box<dyn LauncherPackage> { … }
-///
-/// #[no_mangle]
-/// pub unsafe extern "C" fn pkg_destroy(ptr: *mut Box<dyn LauncherPackage>) { … }
+/// #[unsafe(no_mangle)]
+/// pub extern "C" fn sniffer_package_v1_create() -> *mut SnifferPackageDescriptorV1 { … }
 /// ```
 ///
+/// The host wraps it in [`CApiPackageAdapter`]. Under ABI v1 only services are
+/// dynamically loadable; widgets remain statically linked (ADR 002).
 /// See [`crate::loader`] for the host-side loading contract.
 pub trait LauncherPackage: Send + Sync {
     /// Returns the static identity of this package.
@@ -180,8 +179,8 @@ pub trait LauncherPackage: Send + Sync {
 ///
 /// # Dynamic ABI
 ///
-/// Same ABI requirement as [`LauncherPackage`], but the exported symbol is
-/// `pkg_create_widget` / `pkg_destroy_widget`.
+/// Widgets are statically linked under C ABI v1: the v1 vtable has no render
+/// hook. Dynamic widgets require a future ABI v2 render contract (ADR 002).
 pub trait WidgetPackage: Send + Sync {
     /// Returns the static identity of this package.
     fn meta(&self) -> &PackageMeta;
