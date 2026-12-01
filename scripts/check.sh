@@ -17,10 +17,14 @@ fi
 echo -e "\033[1;34m[2/8] Checking Code Formatting (cargo fmt)...\033[0m"
 cargo fmt --all --check
 
-echo -e "\033[1;34m[3/8] Checking Framework JavaScript Syntax...\033[0m"
+echo -e "\033[1;34m[3/8] Checking Framework JavaScript Syntax & Bundle Drift...\033[0m"
 if command -v node &> /dev/null; then
-    node --check framework/core.js
-    node --check framework/sniffer_ui.js
+    for f in framework/*.js; do
+        node --check "$f"
+    done
+    node scripts/build_framework.mjs --check
+else
+    echo -e "\033[0;33m[INFO] node not found, skipping framework syntax/bundle checks.\033[0m"
 fi
 
 echo -e "\033[1;34m[4/8] Checking Workspace Compilation (cargo check)...\033[0m"

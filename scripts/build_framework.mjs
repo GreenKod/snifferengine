@@ -6,7 +6,8 @@
 // run this script to regenerate it; CI fails when the committed bundle drifts.
 //
 // Usage:
-//     node scripts/build_framework.mjs
+//     node scripts/build_framework.mjs          # regenerate
+//     node scripts/build_framework.mjs --check  # fail if the bundle is stale
 // =============================================================================
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -34,5 +35,23 @@ for (const name of sources) {
   bundle += text.endsWith("\n") ? text : `${text}\n`;
 }
 
-writeFileSync(join(frameworkDir, "sniffer_ui.js"), bundle, "utf8");
-console.log(`Generated framework/sniffer_ui.js from ${sources.length} sources.`);
+const target = join(frameworkDir, "sniffer_ui.js");
+
+if (process.argv.includes("--check")) {
+  let current = "";
+  try {
+    current = readFileSync(target, "utf8");
+  } catch {
+    // A missing bundle is drift too.
+  }
+  if (current !== bundle) {
+    console.error(
+      "framework/sniffer_ui.js is out of date. Run: node scripts/build_framework.mjs",
+    );
+    process.exit(1);
+  }
+  console.log("framework/sniffer_ui.js is up to date.");
+} else {
+  writeFileSync(target, bundle, "utf8");
+  console.log(`Generated framework/sniffer_ui.js from ${sources.length} sources.`);
+}
