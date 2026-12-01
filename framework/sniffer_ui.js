@@ -1,4 +1,10 @@
 // =============================================================================
+// GENERATED FILE — do not edit directly.
+// Sources: framework/core.js, framework/channels.js, framework/style.js, framework/dsl.js, framework/system.js
+// Regenerate with: node scripts/build_framework.mjs
+// =============================================================================
+
+// =============================================================================
 // SnifferUI — Generic Declarative UI Framework for SnifferEngine
 // =============================================================================
 
