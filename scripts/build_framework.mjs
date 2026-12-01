@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+// =============================================================================
+// SnifferUI framework bundle builder
+// =============================================================================
+// `framework/sniffer_ui.js` is a generated bundle. Edit the modular sources and
+// run this script to regenerate it; CI fails when the committed bundle drifts.
+//
+// Usage:
+//     node scripts/build_framework.mjs
+// =============================================================================
+
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+const frameworkDir = join(repoRoot, "framework");
+
+// Order matters: `core.js` defines `SnifferUI`, then the channel/style helper
+// shims, then the DSL builders and the system helpers that consume them.
+const sources = ["core.js", "channels.js", "style.js", "dsl.js", "system.js"];
+
+const banner = `// =============================================================================
+// GENERATED FILE — do not edit directly.
+// Sources: ${sources.map((name) => `framework/${name}`).join(", ")}
+// Regenerate with: node scripts/build_framework.mjs
+// =============================================================================
+
+`;
+
+let bundle = banner;
+for (const name of sources) {
+  const text = readFileSync(join(frameworkDir, name), "utf8");
+  bundle += text.endsWith("\n") ? text : `${text}\n`;
+}
+
+writeFileSync(join(frameworkDir, "sniffer_ui.js"), bundle, "utf8");
+console.log(`Generated framework/sniffer_ui.js from ${sources.length} sources.`);
