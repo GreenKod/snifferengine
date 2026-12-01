@@ -176,6 +176,16 @@ ENV PATH=${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools
 # time (CI parity: setup-android provides the same tool to check.yml).
 ARG CMDLINE_TOOLS_SHA256=7ec965280a073311c339e571cd5de778b9975026cfcbe79f2b1cdcb1e15317ee
 
+# sdkmanager downloads each package in a single pass and does not retry: an
+# intermittently truncated transfer fails the whole build with
+#   Error on ZipFile unknown archive
+# (observed on build-tools 34.0.0). The upstream archive is intact —
+# repository2-3.xml advertises the same size and sha1 — so this is a transient
+# network fault, not a pin problem: bumping a version would drift from
+# check.yml to dodge a flake. The loop retries the same pinned set, clearing
+# the partial-download scratch directories first so a corrupt transfer is
+# never reused; packages a failed attempt already installed are skipped by
+# sdkmanager on the next pass. Three attempts add at most ~30 s when flaky.
 RUN curl -fsSL \
       "https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip" \
       -o /tmp/cmdline-tools.zip && \
@@ -185,7 +195,22 @@ RUN curl -fsSL \
     mv /tmp/cmdline-tools-extract/cmdline-tools "${ANDROID_HOME}/cmdline-tools/latest" && \
     rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-extract && \
     yes | sdkmanager --licenses > /dev/null && \
-    sdkmanager "platform-tools" "ndk;26.1.10909125" "build-tools;34.0.0" "platforms;android-34"
+    for attempt in 1 2 3; do \
+      rm -rf "${ANDROID_HOME}/.temp" "${ANDROID_HOME}/.downloadIntermediates"; \
+      if sdkmanager \
+           "platform-tools" \
+           "ndk;26.1.10909125" \
+           "build-tools;34.0.0" \
+           "platforms;android-34"; then \
+        break; \
+      fi; \
+      if [ "${attempt}" -eq 3 ]; then \
+        echo "sdkmanager failed after 3 attempts (corrupt package download?)" >&2; \
+        exit 1; \
+      fi; \
+      echo "sdkmanager attempt ${attempt}/3 failed; retrying in 15s" >&2; \
+      sleep 15; \
+    done
 
 # The NDK/SDK versions are single-sourced against check.yml:
 # docker/android-parity.sh fails CI loudly on drift.
