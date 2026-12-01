@@ -151,6 +151,26 @@ impl AppState {
         pkg_reg.register_service(perf_pkg);
         pkg_reg.register_widget(Arc::new(pkg_scroll::ScrollViewPackage::new()));
 
+        #[cfg(feature = "dynamic-packages")]
+        {
+            if let Some(root) = dynamic_packages_root() {
+                if root.is_dir() {
+                    match sniffer_pkg::PackageDiscovery::load_all_from_dir(&root, &mut pkg_reg) {
+                        Ok(loaded) => dev_log!(
+                            "Dynamic package discovery: loaded {loaded} service(s) from {}",
+                            root.display()
+                        ),
+                        Err(e) => dev_log!(
+                            "Dynamic package discovery failed for {}: {e}",
+                            root.display()
+                        ),
+                    }
+                } else {
+                    dev_log!("Dynamic packages root does not exist: {}", root.display());
+                }
+            }
+        }
+
         let pkg_registry = Arc::new(RwLock::new(pkg_reg));
         plugin_registry.set_pkg_registry(Arc::clone(&pkg_registry));
 
@@ -203,4 +223,14 @@ impl Default for AppState {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Root directory for C ABI v1 service packages on desktop.
+///
+/// Explicit by design: the engine never scans arbitrary paths. Set
+/// `SNIFFER_PACKAGES_DIR` to a directory whose subdirectories contain a
+/// `PackageManifest.toml` and the matching shared library.
+#[cfg(feature = "dynamic-packages")]
+fn dynamic_packages_root() -> Option<std::path::PathBuf> {
+    std::env::var_os("SNIFFER_PACKAGES_DIR").map(std::path::PathBuf::from)
 }

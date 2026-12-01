@@ -41,4 +41,38 @@ impl PackageDiscovery {
     ) -> Result<(), PackageError> {
         loader::load_manifest_into_registry(manifest, registry)
     }
+
+    /// Scans `dir`, resolves dependencies, and dynamically loads every
+    /// **service** package into `registry`.
+    ///
+    /// Widget manifests are skipped: C ABI v1 has no render hook, so widgets
+    /// stay statically linked (ADR 002).
+    ///
+    /// # Errors
+    /// Returns [`PackageError`] if dependency resolution fails or any service
+    /// package cannot be loaded.
+    #[cfg(feature = "dynamic")]
+    pub fn load_all_from_dir(
+        dir: impl AsRef<Path>,
+        registry: &mut PackageRegistry,
+    ) -> Result<usize, PackageError> {
+        use crate::manifest::ManifestPackageKind;
+
+        let manifests = Self::scan_dir(dir);
+        let ordered = Self::resolve_dependencies(&manifests)?;
+        let mut loaded = 0;
+
+        for manifest in &ordered {
+            if manifest.package.kind != ManifestPackageKind::Service {
+                continue;
+            }
+            if registry.has_service(&manifest.package.id) {
+                continue;
+            }
+            Self::load_manifest_into_registry(manifest, registry)?;
+            loaded += 1;
+        }
+
+        Ok(loaded)
+    }
 }
