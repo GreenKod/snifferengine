@@ -331,6 +331,7 @@ mirrored in the Dockerfile — `--verify` fails loudly if the two disagree.
 | `android-parity: ✗ NDK drift` | Dockerfile and `check.yml` pins disagree | Bump the pin in `check.yml`, mirror it in `docker/Dockerfile`, then rebuild |
 | `cannot open display` / X11 permission denied | No socket mount or missing `xhost` grant | Follow the X11/Wayland section above; or use the headless smoke |
 | `xvfb-run: error: xauth command not found` | Image predates the explicit `xauth` package that `xvfb-run` requires | `docker compose build` |
+| `Error on ZipFile unknown archive` during build | `sdkmanager` received a truncated package download from dl.google.com (transient; the pinned archive is intact) | The android layer retries 3× automatically — rerun the build if it still fails, earlier layers stay cached |
 | `bash: ./scripts/check.sh: Permission denied` | The script is intentionally not executable in git | Prefix with `bash` (`bash ./scripts/check.sh`) |
 | `detected dubious ownership in repository` | Custom mount layout without the safe-directory entry | Rebuild the image; the `dev` stage configures `/workspace` globally |
 | Build runs out of disk | Image (~4–5 GB) plus caches | `docker system df`, then `docker builder prune` / `docker compose down -v` |
