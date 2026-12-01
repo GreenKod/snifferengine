@@ -5,7 +5,9 @@ edition = "2024"
 license = "Apache-2.0"
 
 [features]
-default = []
+default = ["dynamic-packages"]
+# Load C ABI v1 service packages at runtime from `SNIFFER_PACKAGES_DIR`.
+dynamic-packages = ["sniffer_pkg/dynamic"]
 devkit = ["sniffer_core/devkit", "sniffer_plugin/devkit"]
 
 [dependencies]
