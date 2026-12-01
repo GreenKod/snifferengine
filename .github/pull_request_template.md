@@ -21,11 +21,11 @@
 - [ ] `sniffer_engine` (Unified facade crate, prelude, integration tests)
 - [ ] `sniffer_core` (Declarative UI AST, Flexbox layout engine, 120Hz physics, transitions)
 - [ ] `sniffer_plugin` (QuickJS runtime, host bridge, permissions, manifest validation)
-- [ ] `sniffer_pkg` (C ABI dynamic packages, package manager, integrity)
+- [ ] `sniffer_pkg` (C ABI v1 dynamic services, package manager, integrity)
 - [ ] `sniffer_render` (Glow/OpenGL backend, font atlas, Kawase blur, hitbox, culling)
 - [ ] `sniffer_platform_android` (Android NativeActivity entry point, JNI bridge, touch loop)
 - [ ] `sniffer_platform_desktop` (Desktop winit/glutin runner, visual smoke runner)
-- [ ] `packages/*` (`pkg_scroll`, `pkg_perfmon` native packages)
+- [ ] `packages/*` (static built-in packages: `pkg_scroll`, `pkg_perfmon`)
 - [ ] `framework/*` (`SnifferUI` declarative JavaScript framework & TypeScript definitions)
 - [ ] CI/CD & Build scripts (`.github/workflows`, `scripts/`)
 
@@ -44,4 +44,4 @@ Fixes #
 - [ ] `cargo clippy --locked --workspace --all-targets -- -D warnings` reports 0 warnings.
 - [ ] `cargo fmt --all --check` produces no diff.
 - [ ] If changing plugin APIs, security gating (permissions / caller ID) has been verified.
-- [ ] If changing native dynamic packages, C ABI compatibility (ADR 001) has been preserved.
+- [ ] If changing native dynamic services, C ABI compatibility (ADR 001/002) has been preserved.

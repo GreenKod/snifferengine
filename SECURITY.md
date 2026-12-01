@@ -23,7 +23,7 @@ If you discover a security vulnerability in SnifferEngine, please report it resp
 If you discover a vulnerability—especially one involving:
 - QuickJS sandbox escape or arbitrary native code execution in `sniffer_plugin`,
 - Host Bridge authorization or capability permission gating bypass,
-- Unchecked native dynamic package loading (C ABI boundary bypass in `sniffer_pkg`),
+- Unchecked native dynamic service loading (C ABI v1 boundary bypass in `sniffer_pkg`),
 - Memory corruption, out-of-bounds GPU buffer access, or worker thread deadlock via malformed UI AST payloads,
 
 Please submit a private report via GitHub Security Advisories:
@@ -49,9 +49,10 @@ SnifferEngine enforces defense-in-depth across multiple system boundaries:
 2. **Host Bridge Capability Gating**:
    - Host platform operations enforce caller identification (`caller_id`) and verify manifest permission grants via `permission_manager`.
    - Administrative host operations are restricted strictly to master plugins (`is_master == true`).
-3. **Native Dynamic Packages (`sniffer_pkg` / ADR 001)**:
-   - Shared libraries (`.so` / `.dll`) must adhere to the versioned C ABI contract (`"SNIF"` magic, `abi_version == 1`).
-   - Binaries are validated against cryptographic SHA-256 hashes before dynamic linking (`dlopen` / `LoadLibrary`).
+3. **Native Dynamic Services (`sniffer_pkg` / ADR 001/002)**:
+   - Shared libraries (`.so` / `.dll`) must adhere to the versioned C ABI v1 contract (`"SNIF"` magic, `abi_version == 1`) and export `sniffer_package_v1_create`.
+   - Binaries are validated against cryptographic SHA-256 hashes and path-containment rules before dynamic linking (`dlopen` / `LoadLibrary`).
+   - ABI v1 hosts services only; native widgets are statically linked.
 4. **Supply-Chain Quarantine**:
    - Automated CI gates (`check_dependency_age.py` and `cargo-deny`) enforce a 24-hour publication quarantine on new `crates.io` releases and audit dependency licenses and security advisories.
 

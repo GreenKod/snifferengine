@@ -17,7 +17,7 @@ SnifferEngine provides a single unified Rust facade (`sniffer_engine`) and a zer
 - **Zero-Boilerplate Declarative JS UI (`SnifferUI`):** Write reactive UI plugins in vanilla JavaScript (`SnifferUI.start`, `SnifferUI.setState`, `SnifferUI.on`) executed inside a memory-capped, watchdog-protected QuickJS runtime with direct Rust AST deserialization (`host_set_ui_fast`).
 - **OpenGL ES 3.0 / Glow Renderer:** Instanced geometry batching, SDF and color emoji font atlas caching, multi-pass Dual-Kawase frosted glass backdrop blur, and hierarchical scissor/stencil clipping.
 - **Single Facade Crate:** Host applications depend only on `sniffer_engine` (`sniffer_engine::prelude::*`, `sniffer_engine::run_desktop()`, `sniffer_engine::run_android(app)`).
-- **Versioned C ABI Native Packages:** Extend the engine with dynamically verified `.so` / `.dll` native packages (`sniffer_pkg`).
+- **Versioned C ABI Native Services:** Build with statically linked packages, or opt into runtime `.so` / `.dll` **service** packages on desktop through the versioned C ABI (`sniffer_pkg`, ADR 001/002). Native widgets stay statically linked under ABI v1.
 
 ---
 
@@ -46,12 +46,16 @@ flowchart TD
 | [`crates/sniffer_core`](crates/sniffer_core)                         | Platform-agnostic UI AST (`Element`), Flexbox layout (`Taffy`), spring/scroll physics, and `DataVault`.       |
 | [`crates/sniffer_render`](crates/sniffer_render)                     | OpenGL / Glow renderer, Dual-Kawase backdrop blur, text shaping, and batching.                                |
 | [`crates/sniffer_plugin`](crates/sniffer_plugin)                     | Sandboxed QuickJS runtime, capability permission manager, watchdog, and SHA-256 manifest loader.              |
-| [`crates/sniffer_pkg`](crates/sniffer_pkg)                           | Versioned C ABI dynamic package loader (`ADR 001`) and cryptographic package verification.                    |
+| [`crates/sniffer_pkg`](crates/sniffer_pkg)                           | Two-tier package model (ADR 002): static built-ins plus a versioned C ABI v1 dynamic **service** loader on desktop (ADR 001), with SHA-256 verification. |
 | [`crates/sniffer_platform_android`](crates/sniffer_platform_android) | Android `NativeActivity` event loop, multi-pointer velocity tracker, and JNI bridge.                          |
 | [`crates/sniffer_platform_desktop`](crates/sniffer_platform_desktop) | Desktop windowing, input simulation, and headless/visual smoke testing runner.                                |
 | [`packages/scroll_view`](packages/scroll_view)                       | Native scroll container package (`pkg_scroll`).                                                               |
 | [`packages/perf_monitor`](packages/perf_monitor)                     | Frame-time and memory telemetry package (`pkg_perfmon`).                                                      |
 | [`framework/`](framework)                                            | `SnifferUI` declarative JavaScript runtime (`sniffer_ui.js`, `core.js`, `types.d.ts`).                        |
+
+### Native Packages
+
+`pkg_scroll` and `pkg_perfmon` are compiled in as built-ins. Desktop builds can additionally load C ABI v1 **service** packages at runtime: point `SNIFFER_PACKAGES_DIR` at a trusted directory whose subdirectories each contain a `PackageManifest.toml` and the matching `.so` / `.dll`. Native widgets are statically linked under ABI v1; dynamic widgets await a future ABI v2. See [`crates/sniffer_pkg/docs/adr_002_package_loading_model.md`](crates/sniffer_pkg/docs/adr_002_package_loading_model.md).
 
 ---
 
