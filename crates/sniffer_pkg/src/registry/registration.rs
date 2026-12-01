@@ -3,11 +3,6 @@ use super::entries::{ServiceEntry, WidgetEntry, log_error};
 use crate::package::{LauncherPackage, WidgetPackage};
 use std::sync::Arc;
 
-#[cfg(feature = "dynamic")]
-use crate::error::PackageError;
-#[cfg(feature = "dynamic")]
-use std::path::Path;
-
 impl PackageRegistry {
     /// Register a service package.
     pub fn register_service(&mut self, mut pkg: Arc<dyn LauncherPackage>) {
@@ -56,15 +51,6 @@ impl PackageRegistry {
         });
     }
 
-    /// Load and register a **service** package from a shared library at `path`.
-    #[cfg(feature = "dynamic")]
-    pub unsafe fn load_service_dynamic(&mut self, path: &Path) -> Result<(), PackageError> {
-        let (pkg, handle) = unsafe { crate::loader::load_service_dylib(path) }?;
-        self.dylib_handles.push(handle);
-        self.register_service(pkg);
-        Ok(())
-    }
-
     /// Register a service package along with its dynamic library handle.
     #[cfg(feature = "dynamic")]
     pub fn register_dynamic_service(
@@ -76,16 +62,10 @@ impl PackageRegistry {
         self.register_service(pkg);
     }
 
-    /// Load and register a **widget** package from a shared library at `path`.
-    #[cfg(feature = "dynamic")]
-    pub unsafe fn load_widget_dynamic(&mut self, path: &Path) -> Result<(), PackageError> {
-        let (pkg, handle) = unsafe { crate::loader::load_widget_dylib(path) }?;
-        self.dylib_handles.push(handle);
-        self.register_widget(pkg);
-        Ok(())
-    }
-
     /// Register a widget package along with its dynamic library handle.
+    ///
+    /// Reserved for a future C ABI v2 render contract; C ABI v1 rejects
+    /// dynamic widget manifests before this point.
     #[cfg(feature = "dynamic")]
     pub fn register_dynamic_widget(
         &mut self,

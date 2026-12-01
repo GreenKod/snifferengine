@@ -101,38 +101,18 @@ pub fn load_manifest_into_registry(
             }
         }
 
-        // 3. Dynamic library loading & C ABI handshake
+        // 3. Dynamic library loading & C ABI v1 handshake (ADR 002)
         match manifest.package.kind {
             ManifestPackageKind::Service => {
-                // Prioritize C ABI v1 loader
-                let c_abi_res = unsafe {
-                    crate::loader::load_c_abi_package(
-                        &lib_path,
-                        Some(&manifest.entry.symbol),
-                        PackageKind::Service,
-                    )
-                };
-                match c_abi_res {
-                    Ok((pkg, handle)) => {
-                        registry.register_dynamic_service(pkg, handle);
-                    }
-                    Err(_) => {
-                        // Fallback to legacy service loader
-                        let (pkg, handle) = unsafe {
-                            crate::loader::load_service_dylib_with_symbol(
-                                &lib_path,
-                                &manifest.entry.symbol,
-                            )?
-                        };
-                        registry.register_dynamic_service(pkg, handle);
-                    }
-                }
+                let (pkg, handle) =
+                    unsafe { crate::loader::load_c_abi_package(&lib_path, PackageKind::Service) }?;
+                registry.register_dynamic_service(pkg, handle);
             }
             ManifestPackageKind::Widget => {
-                let (pkg, handle) = unsafe {
-                    crate::loader::load_widget_dylib_with_symbol(&lib_path, &manifest.entry.symbol)?
-                };
-                registry.register_dynamic_widget(pkg, handle);
+                return Err(PackageError::DynLoad(
+                    "dynamic widgets require C ABI v2; link widget packages statically (ADR 002)"
+                        .to_string(),
+                ));
             }
         }
 

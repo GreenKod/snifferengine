@@ -25,13 +25,15 @@
 //!
 //! ## Loading Modes
 //!
-//! | Mode    | Mechanism                        | Feature flag        |
-//! |---------|----------------------------------|---------------------|
-//! | Static  | `registry.register_service(pkg)` | (direct crate dep)  |
-//! | Dynamic | `registry.load_dynamic(path)`    | `dynamic`           |
+//! | Mode    | Mechanism                                          | Feature flag        |
+//! |---------|----------------------------------------------------|---------------------|
+//! | Static  | `registry.register_service(pkg)`                   | (direct crate dep)  |
+//! | Dynamic | `PackageDiscovery` → `load_manifest_into_registry` | `dynamic`           |
 //!
-//! Dynamic packages must export `pkg_create` / `pkg_destroy` or `pkg_create_widget` with C ABI.
-//! See [`loader`] for the full ABI contract and safety requirements.
+//! Dynamic packages export the ADR 001 C ABI v1 descriptor through
+//! `sniffer_package_v1_create`. Under ABI v1 only **services** can be loaded
+//! dynamically; widgets are statically linked (ADR 002). See [`loader`] for the
+//! contract and safety requirements.
 
 pub mod discovery;
 pub mod error;

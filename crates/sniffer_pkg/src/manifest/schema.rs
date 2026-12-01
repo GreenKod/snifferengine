@@ -57,8 +57,10 @@ fn default_min_engine() -> String {
 /// Dynamic entry point configuration `[entry]` in `PackageManifest.toml`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ManifestEntry {
-    /// C-ABI export symbol to invoke when loading dynamically.
-    /// Defaults to `"_sniffer_pkg_create"`.
+    /// Advisory C ABI entry-point name recorded in the manifest.
+    ///
+    /// C ABI v1 always loads the fixed `sniffer_package_v1_create` symbol
+    /// (ADR 002); this field is kept for manifest compatibility and tooling.
     #[serde(default = "default_symbol")]
     pub symbol: String,
     /// Name of the compiled shared library (without file extension).
@@ -77,7 +79,7 @@ impl Default for ManifestEntry {
 }
 
 fn default_symbol() -> String {
-    "_sniffer_pkg_create".to_string()
+    "sniffer_package_v1_create".to_string()
 }
 
 /// Security permissions requested by the package `[permissions]`.
