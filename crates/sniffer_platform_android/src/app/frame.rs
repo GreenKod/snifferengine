@@ -123,8 +123,10 @@ fn sync_ui_tree_and_virtualization(
     let b0 = std::time::Instant::now();
     if ui_changed || is_first_frame {
         if let Some(new_root) = state.runtime.plugin_registry.build_ui() {
-            *root_element = new_root;
-            state.layout.cached_root_element = Arc::new(root_element.clone());
+            // `new_root` is the immutable full tree used for rendering; the
+            // mutable copy below is what virtualization/physics may rewrite.
+            *root_element = (*new_root).clone();
+            state.layout.cached_root_element = new_root;
             state.layout.layout_dirty = true;
             // The plugin emitted a fresh, fully materialized tree; any
             // scroll-culling window state is stale by definition.

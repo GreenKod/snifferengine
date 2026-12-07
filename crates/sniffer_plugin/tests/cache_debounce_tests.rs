@@ -146,7 +146,7 @@ fn plugin_unload_flushes_the_pending_cache_write() {
 
     let deadline = Instant::now() + Duration::from_secs(2);
     while Instant::now() < deadline {
-        if let Some(Element::Container { .. }) = UiPlugin::build_ui(plugin.as_ref()).as_ref() {
+        if let Some(Element::Container { .. }) = UiPlugin::build_ui(plugin.as_ref()).as_deref() {
             break;
         }
         std::thread::sleep(Duration::from_millis(5));

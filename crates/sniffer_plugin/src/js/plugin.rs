@@ -425,10 +425,11 @@ impl UiPlugin for JsPlugin {
         &JS_PLUGIN_SUBSCRIPTIONS
     }
 
-    fn build_ui(&self) -> Option<Element> {
+    fn build_ui(&self) -> Option<Arc<Element>> {
         if let Ok(lock) = self.ui_tree.lock() {
-            // The platform owns the tree it renders, so hand out a snapshot there.
-            return lock.as_ref().map(|tree| (**tree).clone());
+            // Share the published tree: the platform owns the handle, and the
+            // plugin swaps the `Arc` (never mutates it) on the next `set_ui`.
+            return lock.as_ref().cloned();
         }
         None
     }
