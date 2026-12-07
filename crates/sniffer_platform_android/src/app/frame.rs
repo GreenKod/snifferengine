@@ -2,6 +2,7 @@ use super::bridge::SharedRenderState;
 use super::physics_sync;
 use super::state::AppState;
 use android_activity::AndroidApp;
+use sniffer_core::sync::write_or_recover;
 use sniffer_core::types::Element;
 use sniffer_core::ui::event::UiEvent;
 use sniffer_core::{ScreenMetrics, Size, calculate_layout};
@@ -419,7 +420,7 @@ fn publish_render_snapshot_if_needed(
     if needs_state_update {
         let layout_end = std::time::Instant::now();
         state.pacing.render_state_version = state.pacing.render_state_version.wrapping_add(1);
-        *shared_render_state.write().unwrap() = Arc::new(SharedRenderState {
+        *write_or_recover(shared_render_state.as_ref()) = Arc::new(SharedRenderState {
             root_element: Arc::clone(&state.layout.cached_root_element),
             layout_tree,
             metrics,
