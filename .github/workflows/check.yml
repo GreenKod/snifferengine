@@ -56,9 +56,6 @@ jobs:
           bash <(curl -sL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash) 1.7.12 /usr/local/bin
           actionlint -color
 
-      - name: Dependency 24h Quarantine & Supply-Chain Age Gate
-        run: python3 .github/scripts/check_dependency_age.py ${{ github.event_name == 'pull_request' && '--strict' || '' }}
-
       - name: Secret Leak Detection (Gitleaks)
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
@@ -111,6 +108,11 @@ jobs:
 
       - name: Fast Workspace Compilation Sanity Check
         run: cargo check --locked --workspace
+
+      # Run the supply-chain quarantine gate last so a policy violation still
+      # fails CI without hiding the lint/test/audit results above.
+      - name: Dependency 24h Quarantine & Supply-Chain Age Gate
+        run: python3 .github/scripts/check_dependency_age.py ${{ github.event_name == 'pull_request' && '--strict' || '' }}
 
   # ==========================================
   # STAGE 2: Parallel Platform Verifications
