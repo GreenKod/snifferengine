@@ -411,7 +411,6 @@ fn publish_render_snapshot_if_needed(
     layout_tree: Arc<sniffer_core::layout::LayoutNode>,
     metrics: ScreenMetrics,
     scroll_offsets: std::collections::HashMap<u64, (f32, f32)>,
-    current_warmed_up: bool,
     frame_start: std::time::Instant,
     needs_state_update: bool,
 ) {
@@ -425,7 +424,6 @@ fn publish_render_snapshot_if_needed(
             style_map: state.runtime.style_map.clone(),
             data_map: state.runtime.data_map.clone(),
             transition_manager: Arc::clone(&state.runtime.cached_transition_snapshot),
-            shaders_warmed_up: current_warmed_up,
             version: state.pacing.render_state_version,
             frame_start,
             layout_end,
@@ -499,7 +497,6 @@ pub fn update_and_render_state(
 
     let has_events = dispatch_events_and_actions(state, app);
 
-    let current_warmed_up = shared_render_state.read().unwrap().shaders_warmed_up;
     let needs_state_update = viewport.ui_changed
         || viewport.screen_changed
         || state.layout.layout_dirty
@@ -507,8 +504,7 @@ pub fn update_and_render_state(
         || is_animating
         || phys_res.kinetic_active
         || phys_res.physics_active
-        || has_events
-        || !current_warmed_up;
+        || has_events;
 
     publish_render_snapshot_if_needed(
         state,
@@ -516,7 +512,6 @@ pub fn update_and_render_state(
         layout_res.layout_tree,
         viewport.metrics,
         phys_res.scroll_offsets,
-        current_warmed_up,
         frame_start,
         needs_state_update,
     );
