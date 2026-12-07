@@ -1,3 +1,4 @@
+pub(crate) mod aliases;
 pub mod atlas;
 pub mod cache;
 pub mod drawing;
