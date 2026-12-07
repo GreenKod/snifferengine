@@ -15,6 +15,7 @@ pub use state::{
 
 use android_activity::AndroidApp;
 use sniffer_core::ScreenMetrics;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -103,6 +104,8 @@ pub fn android_main(app: AndroidApp) {
     let mut root_element = (*initial_root_arc).clone();
     state.layout.cached_root_element = Arc::clone(&initial_root_arc);
 
+    let shaders_warmed_up = Arc::new(AtomicBool::new(false));
+
     let init_time = std::time::Instant::now();
     let shared_render_state = Arc::new(RwLock::new(Arc::new(SharedRenderState {
         root_element: initial_root_arc,
@@ -111,7 +114,6 @@ pub fn android_main(app: AndroidApp) {
         style_map: state.runtime.style_map.clone(),
         data_map: state.runtime.data_map.clone(),
         transition_manager: Arc::clone(&state.runtime.cached_transition_snapshot),
-        shaders_warmed_up: false,
         version: 0,
         frame_start: init_time,
         layout_end: init_time,
@@ -125,6 +127,7 @@ pub fn android_main(app: AndroidApp) {
     render_thread::spawn_render_thread(
         app.clone(),
         shared_render_state.clone(),
+        Arc::clone(&shaders_warmed_up),
         state.runtime.action_queue.clone(),
         state.pacing.profiler.clone(),
         Arc::clone(&state.runtime.pkg_registry),

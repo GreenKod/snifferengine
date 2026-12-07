@@ -6,6 +6,7 @@ use obfstr::obfstr;
 use sniffer_core::{Action, Renderer, dev_err, dev_log};
 use sniffer_pkg::PackageRegistry;
 use sniffer_render::draw::draw_ui_with_physics;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
@@ -61,6 +62,7 @@ fn refresh_state(shared: &Arc<RwLock<Arc<SharedRenderState>>>) -> Arc<SharedRend
 pub fn spawn_render_thread(
     _app: AndroidApp,
     shared_render_state: Arc<RwLock<Arc<SharedRenderState>>>,
+    shaders_warmed_up: Arc<AtomicBool>,
     action_queue: Arc<Mutex<Vec<Action>>>,
     #[allow(unused_variables)] profiler: Arc<Mutex<sniffer_core::profiler::FrameProfiler>>,
     pkg_registry: Arc<RwLock<PackageRegistry>>,
@@ -225,7 +227,7 @@ pub fn spawn_render_thread(
                     }
 
                     let state_changed = current_state.version != last_rendered_version;
-                    let needs_warmup = !current_state.shaders_warmed_up;
+                    let needs_warmup = !shaders_warmed_up.load(Ordering::Relaxed);
 
                     if state_changed || needs_warmup {
                         needs_draw = true;
@@ -280,11 +282,7 @@ pub fn spawn_render_thread(
 
                     if needs_warmup {
                         renderer.warm_up_shaders();
-                        if let Ok(mut rs) = shared_render_state.write() {
-                            let mut updated = (**rs).clone();
-                            updated.shaders_warmed_up = true;
-                            *rs = Arc::new(updated);
-                        }
+                        shaders_warmed_up.store(true, Ordering::Relaxed);
                     }
 
                     renderer.clear(0x0000_0000);
