@@ -6,6 +6,7 @@ pub mod physics;
 pub mod profiler;
 pub mod render;
 pub mod style;
+pub mod sync;
 pub mod text;
 pub mod types;
 pub mod ui;

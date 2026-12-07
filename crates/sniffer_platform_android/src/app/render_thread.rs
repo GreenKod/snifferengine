@@ -3,6 +3,7 @@ use crate::render_messages::{RenderMessage, RenderMessageKind, classify, next_no
 use crate::window::EglContextState;
 use android_activity::AndroidApp;
 use obfstr::obfstr;
+use sniffer_core::sync::read_or_recover;
 use sniffer_core::{Action, Renderer, dev_err, dev_log};
 use sniffer_pkg::PackageRegistry;
 use sniffer_render::draw::draw_ui_with_physics;
@@ -55,7 +56,7 @@ fn unload_packages(pkg_registry: &Arc<RwLock<PackageRegistry>>) {
 }
 
 fn refresh_state(shared: &Arc<RwLock<Arc<SharedRenderState>>>) -> Arc<SharedRenderState> {
-    shared.read().unwrap().clone()
+    Arc::clone(&read_or_recover(shared.as_ref()))
 }
 
 #[allow(clippy::too_many_lines)]
@@ -187,7 +188,8 @@ pub fn spawn_render_thread(
                         }
                     }
 
-                    let mut current_state = shared_render_state.read().unwrap().clone();
+                    let mut current_state =
+                        Arc::clone(&read_or_recover(shared_render_state.as_ref()));
                     let width = current_state.metrics.physical_width;
                     let height = current_state.metrics.physical_height;
 
@@ -220,7 +222,9 @@ pub fn spawn_render_thread(
                         if res.is_valid() {
                             renderer.load_image(&res.src, &res.pixels, res.width, res.height);
                             if !res.id.is_empty() && res.id != res.src {
-                                renderer.load_image(&res.id, &res.pixels, res.width, res.height);
+                                // The same pixels under two IDs: alias the cache
+                                // key instead of uploading a second GPU texture.
+                                renderer.alias_image(&res.id, &res.src);
                             }
                             needs_draw = true;
                         }

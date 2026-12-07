@@ -192,6 +192,9 @@ pub trait Renderer {
     fn set_global_alpha(&mut self, alpha: f32);
     fn load_image(&mut self, id: &str, rgba_pixels: &[u8], width: u32, height: u32);
     fn has_image(&self, id: &str) -> bool;
+    /// Registers `alias` as another name for `canonical` so both IDs resolve to
+    /// the same cached texture. Renderers without an image cache may ignore it.
+    fn alias_image(&mut self, _alias: &str, _canonical: &str) {}
     fn draw_image(
         &mut self,
         id: &str,
