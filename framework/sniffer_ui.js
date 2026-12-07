@@ -30,6 +30,10 @@ const SnifferUI = (function () {
         return snapshot;
     }
 
+    // Top-level-only comparison: nested objects and arrays are compared by
+    // reference. Mutating one in place keeps the same reference and therefore
+    // does NOT trigger a render; call `SnifferUI.forceUpdate(true)` after such
+    // a mutation (or replace the container value).
     function _shallowEqual(stateA, stateB) {
         if (stateA === stateB) return true;
         if (!stateA || !stateB || typeof stateA !== "object" || typeof stateB !== "object") {
