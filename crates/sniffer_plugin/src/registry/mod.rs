@@ -140,7 +140,7 @@ impl PluginRegistry {
     /// Ask registered plugins for a UI layout.
     /// Returns the first layout provided by any plugin.
     #[must_use]
-    pub fn build_ui(&self) -> Option<sniffer_core::types::Element> {
+    pub fn build_ui(&self) -> Option<std::sync::Arc<sniffer_core::types::Element>> {
         for plugin in &self.plugins {
             if let Some(ui) = plugin.build_ui() {
                 return Some(ui);

@@ -91,10 +91,10 @@ fn dispatch_event(script: &str, plugin_id: &str, event: UiEvent) -> Option<Strin
     let deadline = Instant::now() + Duration::from_secs(2);
     while Instant::now() < deadline {
         if let Some(sniffer_core::types::Element::Label { text, .. }) =
-            UiPlugin::build_ui(plugin.as_ref())
+            UiPlugin::build_ui(plugin.as_ref()).as_deref()
         {
             plugin.on_unload();
-            return Some(text);
+            return Some(text.clone());
         }
         std::thread::sleep(Duration::from_millis(10));
     }

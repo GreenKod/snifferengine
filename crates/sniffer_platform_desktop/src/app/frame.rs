@@ -64,7 +64,7 @@ pub fn render_desktop_frame(
 
     if ui_changed {
         if let Some(new_root) = app.plugin_registry.build_ui() {
-            app.cached_root_element = Arc::new(new_root);
+            app.cached_root_element = new_root;
             app.layout_dirty = true;
         }
         app.last_ui_version = current_ui_version;
