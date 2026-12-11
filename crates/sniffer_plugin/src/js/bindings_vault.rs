@@ -1,80 +1,95 @@
 //! QuickJS Host Bindings for the Native Data Vault Engine
 
+use crate::js::register_host_fn;
 use obfstr::obfstr;
-use rquickjs::{Ctx, Function, Object};
+use rquickjs::{Ctx, Object};
 use sniffer_core::types::QueryAppsParams;
 use sniffer_core::vault::DataVault;
 use std::sync::Arc;
 
 /// Register all DataVault host functions into the QuickJS environment.
+///
+/// # Errors
+/// Returns the first host function that could not be created or registered.
 pub fn register_vault_bindings<'js>(
     ctx: &Ctx<'js>,
     globals: &Object<'js>,
     plugin_id: String,
     vault: Arc<DataVault>,
-) {
+) -> Result<(), String> {
     // host_vault_get
     let vault_get = Arc::clone(&vault);
     let plugin_id_get = plugin_id.clone();
-    let get_func = Function::new(ctx.clone(), move |key: String| -> Option<String> {
-        vault_get.get(&key, &plugin_id_get)
-    })
-    .unwrap();
-    globals.set(obfstr!("host_vault_get"), get_func).unwrap();
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_vault_get"),
+        move |key: String| -> Option<String> { vault_get.get(&key, &plugin_id_get) }
+    );
 
     // host_vault_set
     let vault_set = Arc::clone(&vault);
     let plugin_id_set = plugin_id.clone();
-    let set_func = Function::new(ctx.clone(), move |key: String, value: String| -> bool {
-        vault_set.set(&key, &value, &plugin_id_set).is_ok()
-    })
-    .unwrap();
-    globals.set(obfstr!("host_vault_set"), set_func).unwrap();
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_vault_set"),
+        move |key: String, value: String| -> bool {
+            vault_set.set(&key, &value, &plugin_id_set).is_ok()
+        }
+    );
 
     // host_vault_delete
     let vault_del = Arc::clone(&vault);
     let plugin_id_del = plugin_id.clone();
-    let del_func = Function::new(ctx.clone(), move |key: String| -> bool {
-        vault_del.delete(&key, &plugin_id_del).unwrap_or(false)
-    })
-    .unwrap();
-    globals.set(obfstr!("host_vault_delete"), del_func).unwrap();
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_vault_delete"),
+        move |key: String| -> bool { vault_del.delete(&key, &plugin_id_del).unwrap_or(false) }
+    );
 
     // host_vault_query_apps
     let vault_query = Arc::clone(&vault);
-    let query_apps_func = Function::new(ctx.clone(), move |params_json: String| -> String {
-        let params: QueryAppsParams = serde_json::from_str(&params_json).unwrap_or_default();
-        let apps: Vec<sniffer_core::types::AppInfo> = vault_query
-            .get_json("system.apps", "system")
-            .unwrap_or_default();
-        let result = sniffer_core::types::query_apps(&apps, &params);
-        serde_json::to_string(&result).unwrap_or_else(|_| "{}".to_string())
-    })
-    .unwrap();
-    globals
-        .set(obfstr!("host_vault_query_apps"), query_apps_func)
-        .unwrap();
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_vault_query_apps"),
+        move |params_json: String| -> String {
+            let params: QueryAppsParams = serde_json::from_str(&params_json).unwrap_or_default();
+            let apps: Vec<sniffer_core::types::AppInfo> = vault_query
+                .get_json("system.apps", "system")
+                .unwrap_or_default();
+            let result = sniffer_core::types::query_apps(&apps, &params);
+            serde_json::to_string(&result).unwrap_or_else(|_| "{}".to_string())
+        }
+    );
 
     // host_vault_keys
     let vault_keys = Arc::clone(&vault);
     let plugin_id_keys = plugin_id.clone();
-    let keys_func = Function::new(ctx.clone(), move |prefix: String| -> String {
-        let prefix_opt = if prefix.is_empty() {
-            None
-        } else {
-            Some(prefix.as_str())
-        };
-        let keys = vault_keys.keys(prefix_opt, &plugin_id_keys);
-        serde_json::to_string(&keys).unwrap_or_else(|_| "[]".to_string())
-    })
-    .unwrap();
-    globals.set(obfstr!("host_vault_keys"), keys_func).unwrap();
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_vault_keys"),
+        move |prefix: String| -> String {
+            let prefix_opt = if prefix.is_empty() {
+                None
+            } else {
+                Some(prefix.as_str())
+            };
+            let keys = vault_keys.keys(prefix_opt, &plugin_id_keys);
+            serde_json::to_string(&keys).unwrap_or_else(|_| "[]".to_string())
+        }
+    );
 
     // host_vault_save_file
     let vault_save_file = Arc::clone(&vault);
     let plugin_id_save = plugin_id.clone();
-    let save_file_func = Function::new(
-        ctx.clone(),
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_vault_save_file"),
         move |file_name: String, base64_content: String| -> String {
             // Strip data URL prefix if present (e.g. data:image/png;base64,)
             let clean_b64 = if let Some(idx) = base64_content.find(";base64,") {
@@ -91,49 +106,50 @@ pub fn register_vault_bindings<'js>(
             vault_save_file
                 .save_file(&file_name, &bytes, &plugin_id_save)
                 .unwrap_or_default()
-        },
-    )
-    .unwrap();
-    globals
-        .set(obfstr!("host_vault_save_file"), save_file_func)
-        .unwrap();
+        }
+    );
 
     // host_vault_read_file
     let vault_read_file = Arc::clone(&vault);
     let plugin_id_read = plugin_id.clone();
-    let read_file_func = Function::new(ctx.clone(), move |file_name: String| -> Option<String> {
-        let bytes = vault_read_file.read_file(&file_name, &plugin_id_read)?;
-        Some(encode_base64(&bytes))
-    })
-    .unwrap();
-    globals
-        .set(obfstr!("host_vault_read_file"), read_file_func)
-        .unwrap();
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_vault_read_file"),
+        move |file_name: String| -> Option<String> {
+            let bytes = vault_read_file.read_file(&file_name, &plugin_id_read)?;
+            Some(encode_base64(&bytes))
+        }
+    );
 
     // host_vault_delete_file
     let vault_delete_file = Arc::clone(&vault);
     let plugin_id_del_file = plugin_id.clone();
-    let delete_file_func = Function::new(ctx.clone(), move |file_name: String| -> bool {
-        vault_delete_file
-            .delete_file(&file_name, &plugin_id_del_file)
-            .unwrap_or(false)
-    })
-    .unwrap();
-    globals
-        .set(obfstr!("host_vault_delete_file"), delete_file_func)
-        .unwrap();
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_vault_delete_file"),
+        move |file_name: String| -> bool {
+            vault_delete_file
+                .delete_file(&file_name, &plugin_id_del_file)
+                .unwrap_or(false)
+        }
+    );
 
     // host_vault_list_files
     let vault_list_files = Arc::clone(&vault);
     let plugin_id_list = plugin_id;
-    let list_files_func = Function::new(ctx.clone(), move || -> String {
-        let files = vault_list_files.list_files(&plugin_id_list);
-        serde_json::to_string(&files).unwrap_or_else(|_| "[]".to_string())
-    })
-    .unwrap();
-    globals
-        .set(obfstr!("host_vault_list_files"), list_files_func)
-        .unwrap();
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_vault_list_files"),
+        move || -> String {
+            let files = vault_list_files.list_files(&plugin_id_list);
+            serde_json::to_string(&files).unwrap_or_else(|_| "[]".to_string())
+        }
+    );
+
+    Ok(())
 }
 
 /// Simple RFC4648 Base64 decoder without external dependencies.

@@ -23,7 +23,8 @@ fn test_host_pkg_query_perf_monitor() {
 
     ctx.with(|c| {
         let globals = c.globals();
-        register_pkg_bindings(&c, &globals, Some(pkg_registry));
+        register_pkg_bindings(&c, &globals, Some(pkg_registry))
+            .expect("register package bindings");
 
         // 1. Query getCpuUsage
         let cpu_json_str: String = c
@@ -82,7 +83,7 @@ fn test_host_extend_widget_scroll_view() {
 
     ctx.with(|c| {
         let globals = c.globals();
-        register_pkg_bindings(&c, &globals, Some(pkg_registry));
+        register_pkg_bindings(&c, &globals, Some(pkg_registry)).expect("register package bindings");
 
         // 1. Extend widget with valid descriptor
         let ok_json_str: String = c
@@ -127,7 +128,7 @@ fn test_host_pkg_bridge_fallback_when_registry_none() {
 
     ctx.with(|c| {
         let globals = c.globals();
-        register_pkg_bindings(&c, &globals, None);
+        register_pkg_bindings(&c, &globals, None).expect("register package bindings");
 
         // Query when registry is None
         let query_res: String = c

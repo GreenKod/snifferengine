@@ -130,7 +130,8 @@ fn register_bridge(context: &Context) -> SharedTree {
             &permissions,
             granted,
             None,
-        );
+        )
+        .expect("register UI bindings");
         ctx.eval::<(), _>(TREE_BUILDER_SCRIPT)
             .expect("tree builder script");
     });

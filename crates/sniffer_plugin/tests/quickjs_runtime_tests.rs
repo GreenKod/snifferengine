@@ -270,7 +270,8 @@ fn test_host_set_ui_fast_object_and_string_binding() {
             &perms,
             granted,
             None,
-        );
+        )
+        .expect("register UI bindings");
 
         // 1. Pass raw JS Object directly without JSON.stringify
         let script = r#"
@@ -348,7 +349,8 @@ fn test_host_set_ui_fast_permission_gated() {
             &perms,
             granted,
             None,
-        );
+        )
+        .expect("register UI bindings");
 
         let script = r#"
             host_set_ui_fast({
@@ -388,7 +390,8 @@ fn test_host_set_ui_fast_direct_deserialization_bypasses_json_stringify() {
             &perms,
             granted,
             None,
-        );
+        )
+        .expect("register UI bindings");
 
         // Sabotage JSON.stringify in JS global scope to ensure it is never invoked
         c.eval::<(), _>(
@@ -601,7 +604,8 @@ fn test_large_ui_tree_100_plus_elements_gc_and_memory_benchmark() {
             &perms,
             granted,
             None,
-        );
+        )
+        .expect("register UI bindings");
 
         // Define a generator script that creates a 120-item UI tree (typical app drawer / dock)
         let build_tree_script = r#"

@@ -81,7 +81,8 @@ fn register_bindings(cache_path: &Path, steps: &[String]) -> SharedUiTree {
             &permissions,
             granted,
             Some(cache_path.to_path_buf()),
-        );
+        )
+        .expect("register UI bindings");
         for step in steps {
             ctx.eval::<(), _>(step.as_str()).expect("script step");
         }
