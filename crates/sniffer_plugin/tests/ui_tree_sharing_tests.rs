@@ -31,7 +31,8 @@ fn with_ui_tree(script_steps: &[&str]) -> SharedTree {
             &permissions,
             granted,
             None,
-        );
+        )
+        .expect("register UI bindings");
         for step in script_steps {
             ctx.eval::<(), _>(*step).expect("script step");
         }
@@ -104,7 +105,8 @@ fn snapshots_survive_copy_on_write_updates() {
             &permissions,
             granted,
             None,
-        );
+        )
+        .expect("register UI bindings");
         ctx.eval::<(), _>(r#"host_update_style("root", "text_size", "28");"#)
             .expect("style mutation");
     });

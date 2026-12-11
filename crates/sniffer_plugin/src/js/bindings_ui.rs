@@ -1,7 +1,8 @@
 use crate::js::permission_manager::permission_granted;
+use crate::js::register_host_fn;
 use crate::{dev_err, dev_log};
 use obfstr::obfstr;
-use rquickjs::{Ctx, Function, Object, Value};
+use rquickjs::{Ctx, Object, Value};
 use sniffer_core::types::Element;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -228,7 +229,7 @@ pub fn register_ui_bindings<'js>(
     plugin_permissions: &[String],
     granted_permissions: Arc<Mutex<Vec<String>>>,
     cache_path: Option<std::path::PathBuf>,
-) {
+) -> Result<(), String> {
     let mutation_buffer = Arc::new(MutationBuffer::default());
 
     // Shared UI mutation committer
@@ -255,109 +256,115 @@ pub fn register_ui_bindings<'js>(
     let apply_ui = Arc::clone(&apply_element);
     let plugin_permissions_ui = plugin_permissions.to_vec();
     let granted_permissions_ui = granted_permissions.clone();
-    let set_ui_func = Function::new(ctx.clone(), move |json_str: String| {
-        if !permission_granted(
-            obfstr!("plugin.permission.UI"),
-            &plugin_permissions_ui,
-            &granted_permissions_ui,
-        ) {
-            return;
-        }
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_set_ui"),
+        move |json_str: String| {
+            if !permission_granted(
+                obfstr!("plugin.permission.UI"),
+                &plugin_permissions_ui,
+                &granted_permissions_ui,
+            ) {
+                return;
+            }
 
-        match serde_json::from_str::<Element>(&json_str) {
-            Ok(parsed) => {
-                apply_ui(parsed);
-            }
-            Err(e) => {
-                let col = e.column();
-                let start = col.saturating_sub(50);
-                let end = (col + 50).min(json_str.len());
-                let snippet = if start < json_str.len() {
-                    &json_str[start..end]
-                } else {
-                    ""
-                };
-                dev_err!(
-                    "{}: {e} (around col {col}: '{snippet}')",
-                    obfstr!("JS Error: Failed to parse host_set_ui JSON")
-                );
+            match serde_json::from_str::<Element>(&json_str) {
+                Ok(parsed) => {
+                    apply_ui(parsed);
+                }
+                Err(e) => {
+                    let col = e.column();
+                    let start = col.saturating_sub(50);
+                    let end = (col + 50).min(json_str.len());
+                    let snippet = if start < json_str.len() {
+                        &json_str[start..end]
+                    } else {
+                        ""
+                    };
+                    dev_err!(
+                        "{}: {e} (around col {col}: '{snippet}')",
+                        obfstr!("JS Error: Failed to parse host_set_ui JSON")
+                    );
+                }
             }
         }
-    })
-    .unwrap();
-    globals.set(obfstr!("host_set_ui"), set_ui_func).unwrap();
+    );
 
     // host_set_ui_fast (Stage 6.3 direct serde deserializer bypassing JSON.stringify)
     let apply_ui_fast = Arc::clone(&apply_element);
     let plugin_permissions_ui_fast = plugin_permissions.to_vec();
     let granted_permissions_ui_fast = granted_permissions.clone();
-    let set_ui_fast_func = Function::new(ctx.clone(), move |ctx: Ctx<'js>, val: Value<'js>| {
-        if !permission_granted(
-            obfstr!("plugin.permission.UI"),
-            &plugin_permissions_ui_fast,
-            &granted_permissions_ui_fast,
-        ) {
-            return;
-        }
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_set_ui_fast"),
+        move |ctx: Ctx<'js>, val: Value<'js>| {
+            if !permission_granted(
+                obfstr!("plugin.permission.UI"),
+                &plugin_permissions_ui_fast,
+                &granted_permissions_ui_fast,
+            ) {
+                return;
+            }
 
-        // Fast path 1: If caller passed a JSON string (backward compatibility fallback)
-        if let Some(s) = val.as_string() {
-            match s.to_string() {
-                Ok(json_str) => match serde_json::from_str::<Element>(&json_str) {
-                    Ok(parsed) => {
-                        apply_ui_fast(parsed);
-                    }
+            // Fast path 1: If caller passed a JSON string (backward compatibility fallback)
+            if let Some(s) = val.as_string() {
+                match s.to_string() {
+                    Ok(json_str) => match serde_json::from_str::<Element>(&json_str) {
+                        Ok(parsed) => {
+                            apply_ui_fast(parsed);
+                        }
+                        Err(e) => {
+                            dev_err!(
+                                "{}: {e}",
+                                obfstr!("JS Error: Failed to parse host_set_ui_fast JSON string")
+                            );
+                        }
+                    },
                     Err(e) => {
                         dev_err!(
                             "{}: {e}",
-                            obfstr!("JS Error: Failed to parse host_set_ui_fast JSON string")
+                            obfstr!("JS Error: Failed to extract host_set_ui_fast string")
                         );
                     }
-                },
-                Err(e) => {
-                    dev_err!(
-                        "{}: {e}",
-                        obfstr!("JS Error: Failed to extract host_set_ui_fast string")
-                    );
                 }
+                return;
             }
-            return;
-        }
 
-        // Fast path 2: Direct deserialization from QuickJS Value AST using rquickjs_serde (Stage 6.3)
-        // Completely bypasses JSON.stringify and intermediate heap string allocations
-        match rquickjs_serde::from_value::<Element>(val.clone()) {
-            Ok(parsed) => {
-                apply_ui_fast(parsed);
-            }
-            Err(serde_err) => {
-                // Fallback: If direct serde deserialization encountered an edge case, fallback to ctx.json_stringify
-                if let Ok(Some(js_str)) = ctx.json_stringify(val)
-                    && let Ok(json_str) = js_str.to_string()
-                    && let Ok(parsed) = serde_json::from_str::<Element>(&json_str)
-                {
+            // Fast path 2: Direct deserialization from QuickJS Value AST using rquickjs_serde (Stage 6.3)
+            // Completely bypasses JSON.stringify and intermediate heap string allocations
+            match rquickjs_serde::from_value::<Element>(val.clone()) {
+                Ok(parsed) => {
                     apply_ui_fast(parsed);
-                } else {
-                    dev_err!(
-                        "{}: {serde_err}",
-                        obfstr!("JS Error: Failed to deserialize host_set_ui_fast value")
-                    );
+                }
+                Err(serde_err) => {
+                    // Fallback: If direct serde deserialization encountered an edge case, fallback to ctx.json_stringify
+                    if let Ok(Some(js_str)) = ctx.json_stringify(val)
+                        && let Ok(json_str) = js_str.to_string()
+                        && let Ok(parsed) = serde_json::from_str::<Element>(&json_str)
+                    {
+                        apply_ui_fast(parsed);
+                    } else {
+                        dev_err!(
+                            "{}: {serde_err}",
+                            obfstr!("JS Error: Failed to deserialize host_set_ui_fast value")
+                        );
+                    }
                 }
             }
         }
-    })
-    .unwrap();
-    globals
-        .set(obfstr!("host_set_ui_fast"), set_ui_fast_func)
-        .unwrap();
+    );
 
     // host_update_style
     let mut_update_style = mutation_buffer.clone();
     let tree_update_style = ui_tree.clone();
     let plugin_permissions_style = plugin_permissions.to_vec();
     let granted_permissions_style = granted_permissions.clone();
-    let update_style_func = Function::new(
-        ctx.clone(),
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_update_style"),
         move |id: String, property: String, value: String| {
             if !permission_granted(
                 obfstr!("plugin.permission.UI"),
@@ -375,44 +382,44 @@ pub fn register_ui_bindings<'js>(
                 });
             }
             mut_update_style.flush(&tree_update_style);
-        },
-    )
-    .unwrap();
-    globals
-        .set(obfstr!("host_update_style"), update_style_func)
-        .unwrap();
+        }
+    );
 
     // host_set_text
     let mut_set_text = mutation_buffer.clone();
     let tree_set_text = ui_tree.clone();
     let plugin_permissions_text = plugin_permissions.to_vec();
     let granted_permissions_text = granted_permissions.clone();
-    let set_text_func = Function::new(ctx.clone(), move |id: String, text: String| {
-        if !permission_granted(
-            obfstr!("plugin.permission.UI"),
-            &plugin_permissions_text,
-            &granted_permissions_text,
-        ) {
-            return;
-        }
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_set_text"),
+        move |id: String, text: String| {
+            if !permission_granted(
+                obfstr!("plugin.permission.UI"),
+                &plugin_permissions_text,
+                &granted_permissions_text,
+            ) {
+                return;
+            }
 
-        if let Ok(mut lock) = mut_set_text.mutations.lock() {
-            lock.push(UiMutation::SetText { id, text });
+            if let Ok(mut lock) = mut_set_text.mutations.lock() {
+                lock.push(UiMutation::SetText { id, text });
+            }
+            mut_set_text.flush(&tree_set_text);
         }
-        mut_set_text.flush(&tree_set_text);
-    })
-    .unwrap();
-    globals
-        .set(obfstr!("host_set_text"), set_text_func)
-        .unwrap();
+    );
 
     // host_insert_child
     let mut_insert_child = mutation_buffer.clone();
     let tree_insert_child = ui_tree.clone();
     let plugin_permissions_insert = plugin_permissions.to_vec();
     let granted_permissions_insert = granted_permissions.clone();
-    let insert_child_func =
-        Function::new(ctx.clone(), move |parent_id: String, child_json: String| {
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_insert_child"),
+        move |parent_id: String, child_json: String| {
             if !permission_granted(
                 obfstr!("plugin.permission.UI"),
                 &plugin_permissions_insert,
@@ -435,35 +442,33 @@ pub fn register_ui_bindings<'js>(
                     obfstr!("JS Error: Failed to parse child JSON in host_insert_child")
                 );
             }
-        })
-        .unwrap();
-    globals
-        .set(obfstr!("host_insert_child"), insert_child_func)
-        .unwrap();
+        }
+    );
 
     // host_remove_node
     let mut_remove_node = mutation_buffer;
     let tree_remove_node = ui_tree;
     let plugin_permissions_remove = plugin_permissions.to_vec();
     let granted_permissions_remove = granted_permissions;
-    let remove_node_func = Function::new(ctx.clone(), move |id: String| {
-        if !permission_granted(
-            obfstr!("plugin.permission.UI"),
-            &plugin_permissions_remove,
-            &granted_permissions_remove,
-        ) {
-            return;
-        }
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_remove_node"),
+        move |id: String| {
+            if !permission_granted(
+                obfstr!("plugin.permission.UI"),
+                &plugin_permissions_remove,
+                &granted_permissions_remove,
+            ) {
+                return;
+            }
 
-        if let Ok(mut lock) = mut_remove_node.mutations.lock() {
-            lock.push(UiMutation::RemoveNode { id });
+            if let Ok(mut lock) = mut_remove_node.mutations.lock() {
+                lock.push(UiMutation::RemoveNode { id });
+            }
+            mut_remove_node.flush(&tree_remove_node);
         }
-        mut_remove_node.flush(&tree_remove_node);
-    })
-    .unwrap();
-    globals
-        .set(obfstr!("host_remove_node"), remove_node_func)
-        .unwrap();
+    );
 
     // host_get_binary_state
     fn get_binary_state<'js>(ctx: Ctx<'js>) -> rquickjs::Result<rquickjs::ArrayBuffer<'js>> {
@@ -479,28 +484,33 @@ pub fn register_ui_bindings<'js>(
         let bytes = postcard::to_allocvec(&state).unwrap_or_default();
         rquickjs::ArrayBuffer::new(ctx, bytes)
     }
-    let get_binary_state_func = Function::new(ctx.clone(), get_binary_state).unwrap();
-    globals
-        .set(obfstr!("host_get_binary_state"), get_binary_state_func)
-        .unwrap();
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_get_binary_state"),
+        get_binary_state
+    );
 
     // host_send_binary_event
-    let send_binary_event_func = Function::new(ctx.clone(), |buffer: rquickjs::ArrayBuffer<'_>| {
-        // SAFETY: Synchronous access to ArrayBuffer within single-threaded QuickJS execution.
-        let bytes_opt = unsafe { buffer.as_bytes() };
-        if let Some(bytes) = bytes_opt {
-            if let Ok(state) = postcard::from_bytes::<sniffer_core::types::AppState>(bytes) {
-                dev_log!(
-                    "{}: {state:?}",
-                    obfstr!("JS sent binary state via ArrayBuffer")
-                );
-            } else {
-                dev_err!("{}", obfstr!("Failed to deserialize binary event from JS."));
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_send_binary_event"),
+        |buffer: rquickjs::ArrayBuffer<'_>| {
+            // SAFETY: Synchronous access to ArrayBuffer within single-threaded QuickJS execution.
+            let bytes_opt = unsafe { buffer.as_bytes() };
+            if let Some(bytes) = bytes_opt {
+                if let Ok(state) = postcard::from_bytes::<sniffer_core::types::AppState>(bytes) {
+                    dev_log!(
+                        "{}: {state:?}",
+                        obfstr!("JS sent binary state via ArrayBuffer")
+                    );
+                } else {
+                    dev_err!("{}", obfstr!("Failed to deserialize binary event from JS."));
+                }
             }
         }
-    })
-    .unwrap();
-    globals
-        .set(obfstr!("host_send_binary_event"), send_binary_event_func)
-        .unwrap();
+    );
+
+    Ok(())
 }

@@ -135,7 +135,7 @@ impl JsPlugin {
                         pkg_registry,
                         has_active_timers: has_active_timers_worker,
                     },
-                );
+                )?;
 
                 if let Err(e) = ctx.eval::<Value, _>(IPC_PREAMBLE.as_bytes()) {
                     if let Some(exc) = ctx.catch().as_exception() {

@@ -6,6 +6,10 @@ use crossbeam_channel::Sender;
 use rquickjs::{Ctx, Object};
 use std::sync::{Arc, Mutex};
 
+/// Register the app-launch and IPC host functions.
+///
+/// # Errors
+/// Returns the first host function that could not be created or registered.
 pub fn register_app_bindings<'js>(
     ctx: &Ctx<'js>,
     globals: &Object<'js>,
@@ -17,7 +21,7 @@ pub fn register_app_bindings<'js>(
     broadcast_queue: BroadcastQueue,
     plugin_permissions: &[String],
     granted_permissions: Arc<Mutex<Vec<String>>>,
-) {
+) -> Result<(), String> {
     apps::register_app_launch_bindings(
         ctx,
         globals,
@@ -26,7 +30,7 @@ pub fn register_app_bindings<'js>(
         action_queue,
         plugin_permissions,
         granted_permissions.clone(),
-    );
+    )?;
 
     ipc::register_ipc_bindings(
         ctx,
@@ -37,5 +41,7 @@ pub fn register_app_bindings<'js>(
         broadcast_queue,
         plugin_permissions,
         granted_permissions,
-    );
+    )?;
+
+    Ok(())
 }

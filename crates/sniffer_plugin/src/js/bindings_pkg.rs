@@ -6,23 +6,29 @@
 //! - `host_pkg_query(pkg_id, method, payload_json) -> string`
 //! - `host_extend_widget(widget_id, descriptor_json) -> string`
 
+use crate::js::register_host_fn;
 use obfstr::obfstr;
-use rquickjs::{Ctx, Function, Object};
+use rquickjs::{Ctx, Object};
 use sniffer_pkg::PackageRegistry;
 use std::sync::{Arc, RwLock};
 
 /// Register package bridge host functions into the QuickJS environment.
+///
+/// # Errors
+/// Returns the first host function that could not be created or registered.
 pub fn register_pkg_bindings<'js>(
     ctx: &Ctx<'js>,
     globals: &Object<'js>,
     pkg_registry: Option<Arc<RwLock<PackageRegistry>>>,
-) {
+) -> Result<(), String> {
     // -----------------------------------------------------------------------
     // host_pkg_query(pkg_id: string, method: string, payload_json: string) -> string
     // -----------------------------------------------------------------------
     let reg_query = pkg_registry.clone();
-    let query_func = Function::new(
-        ctx.clone(),
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_pkg_query"),
         move |pkg_id: String, method: String, payload_json: String| -> String {
             if let Some(ref reg) = reg_query {
                 match reg.read() {
@@ -44,17 +50,17 @@ pub fn register_pkg_bindings<'js>(
                 })
                 .to_string()
             }
-        },
-    )
-    .unwrap();
-    globals.set(obfstr!("host_pkg_query"), query_func).unwrap();
+        }
+    );
 
     // -----------------------------------------------------------------------
     // host_extend_widget(widget_id: string, descriptor_json: string) -> string
     // -----------------------------------------------------------------------
     let reg_extend = pkg_registry;
-    let extend_func = Function::new(
-        ctx.clone(),
+    register_host_fn!(
+        ctx,
+        globals,
+        obfstr!("host_extend_widget"),
         move |widget_id: String, descriptor_json: String| -> String {
             if let Some(ref reg) = reg_extend {
                 match reg.read() {
@@ -84,10 +90,8 @@ pub fn register_pkg_bindings<'js>(
                 })
                 .to_string()
             }
-        },
-    )
-    .unwrap();
-    globals
-        .set(obfstr!("host_extend_widget"), extend_func)
-        .unwrap();
+        }
+    );
+
+    Ok(())
 }

@@ -12,12 +12,28 @@ pub mod preamble;
 use crate::registry::{ApiMap, BroadcastQueue};
 use crossbeam_channel::Sender;
 use obfstr::obfstr;
-use rquickjs::Function;
 use sniffer_core::types::Element;
 use sniffer_core::vault::DataVault;
 use std::sync::{Arc, Mutex, RwLock};
 
 pub use plugin::{IPC_PREAMBLE, JsPlugin, JsPluginConfig, PluginMsg};
+
+/// Registers one host function, reporting the bound name when creation or
+/// registration fails.
+///
+/// Callers propagate the error so plugin init aborts with one actionable
+/// message instead of panicking the worker thread inside QuickJS.
+macro_rules! register_host_fn {
+    ($ctx:expr, $globals:expr, $name:expr, $func:expr $(,)?) => {{
+        let host_fn_name = $name.to_string();
+        let host_fn = rquickjs::Function::new($ctx.clone(), $func)
+            .map_err(|e| format!("host function '{host_fn_name}' could not be created: {e}"))?;
+        $globals
+            .set(host_fn_name.as_str(), host_fn)
+            .map_err(|e| format!("host function '{host_fn_name}' could not be registered: {e}"))?;
+    }};
+}
+pub(crate) use register_host_fn;
 
 /// Configuration bundle passed to `register_host_api`.
 pub struct HostApiConfig {
@@ -38,7 +54,11 @@ pub struct HostApiConfig {
 }
 
 /// Inject all host-provided global functions into a QuickJS context.
-pub fn register_host_api(ctx: &rquickjs::Ctx, cfg: HostApiConfig) {
+///
+/// # Errors
+/// Returns a message naming the host function that could not be created or
+/// registered, so the plugin worker can abort init cleanly.
+pub fn register_host_api(ctx: &rquickjs::Ctx, cfg: HostApiConfig) -> Result<(), String> {
     let HostApiConfig {
         plugin_id,
         is_master,
@@ -59,101 +79,84 @@ pub fn register_host_api(ctx: &rquickjs::Ctx, cfg: HostApiConfig) {
     let globals = ctx.globals();
 
     let hat = Arc::clone(&has_active_timers);
-    let set_active_timers_func = Function::new(ctx.clone(), move |active: bool| {
-        hat.store(active, std::sync::atomic::Ordering::Relaxed);
-    })
-    .unwrap();
-    globals
-        .set(obfstr!("host_set_active_timers"), set_active_timers_func)
-        .unwrap();
+    register_host_fn!(
+        ctx,
+        &globals,
+        obfstr!("host_set_active_timers"),
+        move |active: bool| {
+            hat.store(active, std::sync::atomic::Ordering::Relaxed);
+        }
+    );
 
     // host_get_default_settings
     let default_settings_json =
         serde_json::to_string(&default_settings).unwrap_or_else(|_| "{}".to_string());
-    let get_default_settings_func = Function::new(ctx.clone(), move || -> String {
-        default_settings_json.clone()
-    })
-    .unwrap();
-    globals
-        .set(
-            obfstr!("host_get_default_settings"),
-            get_default_settings_func,
-        )
-        .unwrap();
+    register_host_fn!(
+        ctx,
+        &globals,
+        obfstr!("host_get_default_settings"),
+        move || -> String { default_settings_json.clone() }
+    );
 
     let devkit_enabled = cfg!(feature = "devkit");
-    let is_devkit_enabled_func =
-        Function::new(ctx.clone(), move || -> bool { devkit_enabled }).unwrap();
-    globals
-        .set(obfstr!("host_is_devkit_enabled"), is_devkit_enabled_func)
-        .unwrap();
+    register_host_fn!(
+        ctx,
+        &globals,
+        obfstr!("host_is_devkit_enabled"),
+        move || -> bool { devkit_enabled }
+    );
 
     // host_log, host_warn, host_error
     let p_id_log = plugin_id.clone();
-    let log_func = Function::new(ctx.clone(), move |msg: String| {
+    register_host_fn!(ctx, &globals, obfstr!("host_log"), move |msg: String| {
         crate::logger::info(&p_id_log, &msg);
-    })
-    .unwrap();
-    globals.set(obfstr!("host_log"), log_func).unwrap();
+    });
 
     let p_id_warn = plugin_id.clone();
-    let warn_func = Function::new(ctx.clone(), move |msg: String| {
+    register_host_fn!(ctx, &globals, obfstr!("host_warn"), move |msg: String| {
         crate::logger::warn(&p_id_warn, &msg);
-    })
-    .unwrap();
-    globals.set(obfstr!("host_warn"), warn_func).unwrap();
+    });
 
     let p_id_err = plugin_id.clone();
-    let err_func = Function::new(ctx.clone(), move |msg: String| {
+    register_host_fn!(ctx, &globals, obfstr!("host_error"), move |msg: String| {
         crate::logger::error(&p_id_err, &msg);
-    })
-    .unwrap();
-    globals.set(obfstr!("host_error"), err_func).unwrap();
+    });
 
     // host_hash
-    let hash_func = Function::new(ctx.clone(), |s: String| -> String {
+    register_host_fn!(ctx, &globals, obfstr!("host_hash"), |s: String| -> String {
         sniffer_core::ui::widget::fnv1a(s.as_bytes()).to_string()
-    })
-    .unwrap();
-    globals.set(obfstr!("host_hash"), hash_func).unwrap();
+    });
 
     // host_screen_width
-    let get_width_func = Function::new(ctx.clone(), || -> f32 {
+    register_host_fn!(ctx, &globals, obfstr!("host_screen_width"), || -> f32 {
         f32::from_bits(sniffer_core::types::SCREEN_WIDTH.load(std::sync::atomic::Ordering::Relaxed))
-    })
-    .unwrap();
-    globals
-        .set(obfstr!("host_screen_width"), get_width_func)
-        .unwrap();
+    });
 
     // host_screen_height
-    let get_height_func = Function::new(ctx.clone(), || -> f32 {
+    register_host_fn!(ctx, &globals, obfstr!("host_screen_height"), || -> f32 {
         f32::from_bits(
             sniffer_core::types::SCREEN_HEIGHT.load(std::sync::atomic::Ordering::Relaxed),
         )
-    })
-    .unwrap();
-    globals
-        .set(obfstr!("host_screen_height"), get_height_func)
-        .unwrap();
+    });
 
     // host_get_local_time
-    let get_local_time_func = Function::new(ctx.clone(), || -> String {
-        let now = chrono::Local::now();
-        let json = serde_json::json!({
-            "time": now.format("%H:%M:%S").to_string(),
-            "date": now.format("%d.%m.%Y").to_string(),
-            "hours": now.format("%H").to_string().parse::<u32>().unwrap_or(0),
-            "minutes": now.format("%M").to_string().parse::<u32>().unwrap_or(0),
-            "seconds": now.format("%S").to_string().parse::<u32>().unwrap_or(0),
-            "timestamp": now.timestamp_millis()
-        });
-        json.to_string()
-    })
-    .unwrap();
-    globals
-        .set(obfstr!("host_get_local_time"), get_local_time_func)
-        .unwrap();
+    register_host_fn!(
+        ctx,
+        &globals,
+        obfstr!("host_get_local_time"),
+        || -> String {
+            let now = chrono::Local::now();
+            let json = serde_json::json!({
+                "time": now.format("%H:%M:%S").to_string(),
+                "date": now.format("%d.%m.%Y").to_string(),
+                "hours": now.format("%H").to_string().parse::<u32>().unwrap_or(0),
+                "minutes": now.format("%M").to_string().parse::<u32>().unwrap_or(0),
+                "seconds": now.format("%S").to_string().parse::<u32>().unwrap_or(0),
+                "timestamp": now.timestamp_millis()
+            });
+            json.to_string()
+        }
+    );
 
     // Register UI manipulate bindings
     bindings_ui::register_ui_bindings(
@@ -163,7 +166,7 @@ pub fn register_host_api(ctx: &rquickjs::Ctx, cfg: HostApiConfig) {
         &plugin_permissions,
         granted_permissions.clone(),
         cache_path,
-    );
+    )?;
 
     // Register App & IPC bindings
     bindings_app::register_app_bindings(
@@ -177,11 +180,58 @@ pub fn register_host_api(ctx: &rquickjs::Ctx, cfg: HostApiConfig) {
         broadcast_queue,
         &plugin_permissions,
         granted_permissions,
-    );
+    )?;
 
     // Register Native Data Vault bindings
-    bindings_vault::register_vault_bindings(ctx, &globals, plugin_id, vault);
+    bindings_vault::register_vault_bindings(ctx, &globals, plugin_id, vault)?;
 
     // Register Native Hybrid Package & Component bindings (sniffer_pkg)
-    bindings_pkg::register_pkg_bindings(ctx, &globals, pkg_registry);
+    bindings_pkg::register_pkg_bindings(ctx, &globals, pkg_registry)?;
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicBool;
+
+    fn test_config() -> HostApiConfig {
+        let (msg_tx, _msg_rx) = crossbeam_channel::unbounded();
+        HostApiConfig {
+            plugin_id: "com.example.test".to_string(),
+            is_master: false,
+            msg_tx,
+            vault: Arc::new(DataVault::new(None)),
+            ui_tree: Arc::new(Mutex::new(None)),
+            action_queue: Arc::new(Mutex::new(Vec::new())),
+            api_map: ApiMap::default(),
+            broadcast_queue: BroadcastQueue::default(),
+            plugin_permissions: Vec::new(),
+            granted_permissions: Arc::new(Mutex::new(Vec::new())),
+            default_settings: serde_json::Value::Null,
+            cache_path: None,
+            pkg_registry: None,
+            has_active_timers: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    #[test]
+    fn registration_failure_returns_an_error_instead_of_panicking() {
+        let runtime = rquickjs::Runtime::new().expect("runtime");
+        let context = rquickjs::Context::full(&runtime).expect("context");
+
+        context.with(|ctx| {
+            // Freeze the global object so binding a new host function fails.
+            ctx.eval::<(), _>(b"Object.freeze(globalThis);")
+                .expect("freeze global object");
+
+            let err = register_host_api(&ctx, test_config())
+                .expect_err("registration must fail on a frozen global object");
+            assert!(
+                err.contains("host_set_active_timers"),
+                "the error must name the failing binding: {err}"
+            );
+        });
+    }
 }
