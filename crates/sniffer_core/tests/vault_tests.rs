@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use serde::{Deserialize, Serialize};
 use sniffer_core::types::{AppInfo, QueryAppsParams, query_apps};
 use sniffer_core::vault::DataVault;

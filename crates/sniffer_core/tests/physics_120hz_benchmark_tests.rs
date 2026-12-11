@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_core::anim::TransitionManager;
 use sniffer_core::physics::{FlingVelocityTracker, ScrollPhysics, step_momentum_decay};
 use sniffer_core::profiler::FrameProfiler;

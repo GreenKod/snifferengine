@@ -1,3 +1,8 @@
+// Desktop window and GL context creation is a startup invariant: if the
+// platform cannot provide a window, a GL config, or a function pointer, the
+// host cannot start. Panicking here is the intended failure mode.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use glutin::config::ConfigTemplateBuilder;
 use glutin::context::{
     ContextApi, ContextAttributesBuilder, NotCurrentGlContext, PossiblyCurrentContext,

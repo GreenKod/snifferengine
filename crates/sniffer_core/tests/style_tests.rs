@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_core::style::{Style, StyleOverride};
 use sniffer_core::types::Element;
 

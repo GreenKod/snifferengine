@@ -1,0 +1,7 @@
+# Clippy configuration for the workspace.
+#
+# `unwrap_used` / `expect_used` are enabled workspace-wide (see Cargo.toml) so
+# runtime paths cannot silently panic. Test code is exempt: tests routinely
+# unwrap fixtures, and a failed assertion is the intended failure mode there.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

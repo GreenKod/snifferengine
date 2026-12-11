@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use super::*;
 use sniffer_core::math::Rect;
 use sniffer_core::render::Renderer;

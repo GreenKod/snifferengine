@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(not(target_os = "android"))]
 
 //! Regression tests for the shared (`Arc<Element>`) plugin UI tree.

@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_render::glow::textures::LruTextureCache;
 use std::num::NonZeroU32;
 

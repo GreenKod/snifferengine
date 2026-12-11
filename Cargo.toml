@@ -37,6 +37,11 @@ pedantic = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
 cargo = { level = "deny", priority = -1 }
 
+# Runtime code must not panic on recoverable failures. Tests are exempt via
+# `clippy.toml` (`allow-unwrap-in-tests` / `allow-expect-in-tests`).
+unwrap_used = "warn"
+expect_used = "warn"
+
 multiple_crate_versions = "allow"
 cargo_common_metadata = "allow"
 module_name_repetitions = "allow"

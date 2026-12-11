@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_core::profiler::{FramePhaseMetrics, JankBottleneck, JankWatchdog};
 use std::time::{Duration, Instant};
 

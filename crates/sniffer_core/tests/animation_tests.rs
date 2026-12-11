@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_core::anim::{AnimState, TransitionManager};
 use sniffer_core::style::{Easing, StyleBuilder, Transition};
 

@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(not(target_os = "android"))]
 
 //! Stress tests for the QuickJS plugin bridge.

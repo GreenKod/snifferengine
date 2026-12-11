@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_core::physics::{FlingConfig, FlingVelocityTracker, step_momentum_decay};
 use std::time::{Duration, Instant};
 

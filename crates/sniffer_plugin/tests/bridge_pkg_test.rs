@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 //! Integration tests for QuickJS Host Bridge & Native Package Layer (`sniffer_pkg`).
 
 use pkg_perfmon::PerfMonitorPackage;

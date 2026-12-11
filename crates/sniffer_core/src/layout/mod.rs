@@ -1,3 +1,8 @@
+// Taffy node/style construction is an internal layout invariant: an invalid
+// style or missing node is a programming error, and the layout pass cannot
+// produce geometry without aborting. Keep those panics local and documented.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use crate::text::{DEFAULT_FONT, TextMeasurer};
 use crate::types::Element;
 use crate::{Point, Rect, Size};

@@ -29,8 +29,8 @@ fn resolve_viewport_metrics(
 ) -> Option<ViewportMetrics> {
     let (width, height) = if let Some(window) = app.native_window() {
         (
-            f32::from(u16::try_from(window.width()).expect("window width fits in u16")),
-            f32::from(u16::try_from(window.height()).expect("window height fits in u16")),
+            f32::from(u16::try_from(window.width()).unwrap_or(u16::MAX)),
+            f32::from(u16::try_from(window.height()).unwrap_or(u16::MAX)),
         )
     } else {
         state.layout.cached_screen_size

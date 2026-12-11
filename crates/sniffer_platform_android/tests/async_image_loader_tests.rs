@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use image::{ImageFormat, Rgba, RgbaImage};
 use sniffer_platform_android::image_loader::{
     ImageLoadRequest, decode_image_bytes, init_image_worker_pool, poll_async_images,
