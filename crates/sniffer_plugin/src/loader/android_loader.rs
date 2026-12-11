@@ -21,7 +21,10 @@ impl PluginLoader {
         action_queue: &Arc<std::sync::Mutex<Vec<sniffer_core::types::Action>>>,
     ) {
         use std::io::Read;
-        let config_cstr = std::ffi::CString::new(obfstr!("plugins.json")).unwrap();
+        let Ok(config_cstr) = std::ffi::CString::new(obfstr!("plugins.json")) else {
+            dev_err!("{}", obfstr!("Plugin asset name contained a NUL byte"));
+            return;
+        };
 
         let config_string = if let Some(mut asset) = asset_manager.open(config_cstr.as_c_str()) {
             let mut content = String::new();

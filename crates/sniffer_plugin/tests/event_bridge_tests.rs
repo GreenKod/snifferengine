@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(not(target_os = "android"))]
 
 //! Verifies the Fast Event Bridge contract:

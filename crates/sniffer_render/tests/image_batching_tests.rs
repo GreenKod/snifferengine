@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 /// Stage 4.5 — Image Icon Batching: Verification & Benchmark
 ///
 /// These tests prove that:

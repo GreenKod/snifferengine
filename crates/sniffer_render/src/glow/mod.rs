@@ -1,3 +1,9 @@
+// GPU object creation and shader uniform lookup are renderer invariants: a
+// missing uniform or failed GL allocation means the frame cannot be drawn, so
+// panicking is the intended failure mode. Keep those panics local to the GL
+// layer and documented here.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use sniffer_core::math::Rect;
 use sniffer_core::render::ClipRegion;
 

@@ -1,3 +1,7 @@
+// Build scripts run at compile time; a missing env var or unreadable shader is
+// a hard configuration error, so panicking here is the intended failure mode.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use std::fs;
 use std::path::Path;
 

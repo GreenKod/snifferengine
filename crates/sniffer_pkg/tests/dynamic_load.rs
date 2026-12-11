@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 //! End-to-end C ABI v1 dynamic service load (ADR 001 / ADR 002).
 //!
 //! The test is skipped when the `pkg_perfmon` cdylib has not been built. To

@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_core::anim::TransitionManager;
 use sniffer_core::layout::LayoutNode;
 use sniffer_core::math::{Rect, ScreenMetrics};

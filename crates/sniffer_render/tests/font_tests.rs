@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_render::text::font_atlas::{
     FontAtlas, GlyphInfo, discover_system_fonts, estimate_text_width,
 };
