@@ -324,6 +324,20 @@ impl FontAtlas {
 
         self.glyphs.get(&character)
     }
+
+    /// Deletes the backing GL texture for this font atlas.
+    ///
+    /// # Safety
+    ///
+    /// The OpenGL context that created `self.texture` must be current on the
+    /// calling thread, and `self` must not be used for rendering afterwards.
+    pub unsafe fn destroy(&self, gl: &glow::Context) {
+        // SAFETY: Caller guarantees the owning GL context is current and the
+        // texture handle is no longer used for rendering.
+        unsafe {
+            gl.delete_texture(self.texture);
+        }
+    }
 }
 
 /// Estimate how wide `text` will render at `text_size`.

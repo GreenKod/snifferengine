@@ -157,6 +157,15 @@ impl EglContextState {
 
 impl Drop for EglContextState {
     fn drop(&mut self) {
+        if self.surface.is_some()
+            && let Some(mut renderer) = self.renderer.take()
+        {
+            // SAFETY: `self.surface.is_some()` implies `bind_window` made `self.context`
+            // current on this thread and `unbind()` has not cleared it yet.
+            unsafe {
+                renderer.destroy_gpu_resources();
+            }
+        }
         self.unbind();
         let _ = self.egl.destroy_context(self.display, self.context);
         let _ = self.egl.terminate(self.display);

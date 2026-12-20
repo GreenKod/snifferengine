@@ -78,6 +78,11 @@ pub(crate) fn draw_text_impl(
 
     if let Some(mut atlas) = renderer.font_atlas.take() {
         atlas.ensure_glyphs(&renderer.gl, text);
+        // Sync cached handle and dimensions in case dynamic atlas growth
+        // replaced the backing GL texture.
+        renderer.font_texture = atlas.texture;
+        renderer.atlas_width = atlas.atlas_width;
+        renderer.atlas_height = atlas.atlas_height;
         renderer.font_atlas = Some(atlas);
     }
 

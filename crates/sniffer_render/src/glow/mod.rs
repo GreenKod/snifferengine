@@ -27,7 +27,7 @@ pub use uniforms::{BlurUniforms, GlassUniforms, ImageUniforms, ShapeUniforms, Te
 pub struct GlowRenderer {
     pub(crate) gl: glow::Context,
     pub(crate) quad_vertex_array: glow::VertexArray,
-    pub(crate) _quad_vertex_buffer: glow::Buffer,
+    pub(crate) quad_vertex_buffer: glow::Buffer,
     pub(crate) text_instance_vao: glow::VertexArray,
     pub(crate) text_instance_vbo: glow::Buffer,
     pub(crate) text_batch: batching::TextBatch,
@@ -74,6 +74,7 @@ pub struct GlowRenderer {
     /// a texture bind through the glass shader — zero blit, zero Kawase
     /// passes, zero batch-breaking captures on TBDR mobile GPUs.
     pub(crate) blurred_wallpaper_texture: Option<glow::Texture>,
+    pub(crate) gpu_destroyed: bool,
 }
 
 #[allow(clippy::cast_possible_truncation)]
@@ -380,7 +381,7 @@ impl GlowRenderer {
             Ok(Self {
                 gl,
                 quad_vertex_array,
-                _quad_vertex_buffer: quad_vertex_buffer,
+                quad_vertex_buffer,
                 text_instance_vao: text_vertex_array,
                 text_instance_vbo: text_vertex_buffer,
                 text_batch: batching::TextBatch::default(),
@@ -415,6 +416,7 @@ impl GlowRenderer {
                 glass_program,
                 cached_blur_texture: None,
                 blurred_wallpaper_texture: None,
+                gpu_destroyed: false,
             })
         }
     }
@@ -615,5 +617,89 @@ impl GlowRenderer {
             image::ExtendedColorType::Rgba8,
         )
         .map_err(|e| format!("Failed to save screenshot PNG: {e}"))
+    }
+
+    /// Deletes all OpenGL resources owned by this renderer.
+    ///
+    /// This method is idempotent. Calling it before tearing down the owning
+    /// EGL/GL context avoids leaking shader programs, VAOs, VBOs, FBOs, and
+    /// textures across surface/window recreate cycles.
+    ///
+    /// # Safety
+    ///
+    /// The OpenGL context associated with `self.gl` must be current on the
+    /// calling thread.
+    pub unsafe fn destroy_gpu_resources(&mut self) {
+        if self.gpu_destroyed {
+            return;
+        }
+        self.gpu_destroyed = true;
+
+        // SAFETY: Caller guarantees the owning OpenGL context is current on
+        // this thread, and `self.gpu_destroyed` ensures every handle is deleted
+        // at most once.
+        unsafe {
+            self.gl.bind_vertex_array(None);
+            self.gl.bind_buffer(glow::ARRAY_BUFFER, None);
+            self.gl.use_program(None);
+
+            if let Some(mut pipeline) = self.blur_pipeline.take() {
+                pipeline.destroy(&self.gl);
+            }
+            if let Some(mut atlas) = self.icon_atlas.take() {
+                atlas.destroy(&self.gl);
+            }
+            // When `font_atlas` is `Some`, `self.font_texture` aliases
+            // `atlas.texture`; destroy only one to avoid double deletion.
+            if let Some(atlas) = self.font_atlas.take() {
+                atlas.destroy(&self.gl);
+            } else {
+                self.gl.delete_texture(self.font_texture);
+            }
+            if let Some(tex) = self.cached_blur_texture.take() {
+                self.gl.delete_texture(tex);
+            }
+            if let Some(tex) = self.blurred_wallpaper_texture.take() {
+                self.gl.delete_texture(tex);
+            }
+            for handle in self.texture_cache.drain_all() {
+                self.gl.delete_texture(handle.texture);
+            }
+            self.image_aliases.clear();
+
+            self.gl.delete_program(self.shape_program);
+            self.gl.delete_program(self.text_program);
+            self.gl.delete_program(self.image_program);
+            self.gl.delete_program(self.blur_program);
+            self.gl.delete_program(self.glass_program);
+
+            self.gl.delete_vertex_array(self.quad_vertex_array);
+            self.gl.delete_vertex_array(self.text_instance_vao);
+            self.gl.delete_vertex_array(self.shape_instance_vao);
+            self.gl.delete_vertex_array(self.image_instance_vao);
+
+            self.gl.delete_buffer(self.quad_vertex_buffer);
+            self.gl.delete_buffer(self.text_instance_vbo);
+            self.gl.delete_buffer(self.shape_instance_vbo);
+            self.gl.delete_buffer(self.image_instance_vbo);
+        }
+
+        self.shape_batch.clear();
+        self.image_batch.clear();
+        self.text_batch.clear();
+        self.current_vao = None;
+    }
+}
+
+impl Drop for GlowRenderer {
+    fn drop(&mut self) {
+        // Never issue GL calls from Drop: the owning GL/EGL context may already
+        // be destroyed or not current on this thread.
+        if !self.gpu_destroyed {
+            dev_log!(
+                "{}",
+                obfstr!("GlowRenderer dropped without calling destroy_gpu_resources()")
+            );
+        }
     }
 }

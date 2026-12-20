@@ -224,4 +224,17 @@ impl LruTextureCache {
 
         fallback
     }
+
+    /// Removes all cached texture handles and resets bookkeeping so the caller
+    /// can delete their backing GL textures during renderer teardown.
+    pub fn drain_all(&mut self) -> Vec<TextureHandle> {
+        let handles = self.nodes.drain(..).flatten().collect();
+        self.keys.clear();
+        self.free_indices.clear();
+        self.map.clear();
+        self.head = None;
+        self.tail = None;
+        self.total_vram_bytes = 0;
+        handles
+    }
 }
