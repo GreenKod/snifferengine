@@ -527,4 +527,35 @@ mod tests {
             "JS onEvent performs its own routing, so it must receive all scoped events"
         );
     }
+
+    #[test]
+    fn build_ui_shares_cached_root_arc_without_deep_cloning() {
+        let (tx, _rx) = unbounded();
+        let published = Arc::new(Element::Container {
+            id: Some("root".to_string()),
+            style: sniffer_core::style::Style::default(),
+            children: vec![Element::Label {
+                id: Some("greeting".to_string()),
+                text: "hello".to_string(),
+                style: sniffer_core::style::Style::default(),
+            }],
+        });
+        let plugin = JsPlugin {
+            msg_tx: tx,
+            ui_tree: Arc::new(Mutex::new(Some(Arc::clone(&published)))),
+            has_active_timers: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        };
+
+        let first = UiPlugin::build_ui(&plugin).expect("cached root must be returned");
+        let second = UiPlugin::build_ui(&plugin).expect("cached root must stay shared");
+
+        assert!(
+            Arc::ptr_eq(&published, &first),
+            "build_ui must return a shared Arc handle, not a deep clone"
+        );
+        assert!(
+            Arc::ptr_eq(&first, &second),
+            "repeated build_ui calls without state changes must share the same Arc"
+        );
+    }
 }
