@@ -22,7 +22,7 @@
 # the live size on every run and the first live measurement tightens these
 # ranges):
 #   base (trixie + 29 packages)           ~   350–450 MB
-#   toolchain (rustup + 1.98.0 + tools) ~ 1.0–1.3 GB
+#   toolchain (rustup + 1.100.1 + tools) ~ 1.0–1.3 GB
 #   android (JDK 21 + SDK + NDK)         ~ 2.5–3.0 GB
 #   dev (entrypoint wiring)              negligible
 #   total dev image                      ~ 4–5 GB
