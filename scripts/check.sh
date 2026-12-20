@@ -19,12 +19,9 @@ cargo fmt --all --check
 
 echo -e "\033[1;34m[3/8] Checking Framework JavaScript Syntax & Bundle Drift...\033[0m"
 if command -v node &> /dev/null; then
-    for f in framework/*.js; do
-        node --check "$f"
-    done
-    node scripts/build_framework.mjs --check
+    bash scripts/framework_gate.sh
 else
-    echo -e "\033[0;33m[INFO] node not found, skipping framework syntax/bundle checks.\033[0m"
+    echo -e "\033[0;33m[INFO] node not found, skipping framework checks.\033[0m"
 fi
 
 echo -e "\033[1;34m[4/8] Checking Workspace Compilation (cargo check)...\033[0m"

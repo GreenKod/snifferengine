@@ -8,10 +8,11 @@
 // Usage:
 //     node scripts/build_framework.mjs          # regenerate
 //     node scripts/build_framework.mjs --check  # fail if the bundle is stale
+//     node scripts/build_framework.mjs --out <file>  # write elsewhere (gate)
 // =============================================================================
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -35,7 +36,11 @@ for (const name of sources) {
   bundle += text.endsWith("\n") ? text : `${text}\n`;
 }
 
-const target = join(frameworkDir, "sniffer_ui.js");
+const outFlag = process.argv.indexOf("--out");
+const explicitOut = outFlag !== -1 ? process.argv[outFlag + 1] : null;
+const target = explicitOut
+  ? resolve(explicitOut)
+  : join(frameworkDir, "sniffer_ui.js");
 
 if (process.argv.includes("--check")) {
   let current = "";
@@ -53,5 +58,9 @@ if (process.argv.includes("--check")) {
   console.log("framework/sniffer_ui.js is up to date.");
 } else {
   writeFileSync(target, bundle, "utf8");
-  console.log(`Generated framework/sniffer_ui.js from ${sources.length} sources.`);
+  if (explicitOut) {
+    console.log(`Generated ${target} from ${sources.length} sources.`);
+  } else {
+    console.log(`Generated framework/sniffer_ui.js from ${sources.length} sources.`);
+  }
 }
