@@ -153,7 +153,7 @@ SnifferUI.onDismiss("close_sheet", () => {
 One command, everything included, nothing floating:
 
 ```bash
-nix-shell                            # host environment: pinned Rust 1.98.0 (parsed
+nix-shell                            # host environment: pinned Rust 1.100.1 (parsed
                                      # from rust-toolchain.toml), GL/X11/Wayland
                                      # libraries, build tools, check.sh runtime
 nix-shell --run "cargo test"         # one command inside, no interactive shell
@@ -180,7 +180,7 @@ Pin bumps and maintenance have their own guide:
 | Symptom | Meaning / fix |
 | ------- | ------------- |
 | `Toolchain parity FAILED` or `Toolchain resolution FAILED` on shell entry | A host toolchain is shadowing the pinned one; the hook prints expected vs resolved. Run builds inside `nix-shell`, not on the host PATH. |
-| `error: toolchain '1.98.0-…' is not installed` (a rustup message) | A rustup shim was reached — cargo consults `$CARGO_HOME/bin` before `PATH`. The shell hook neutralizes this; seeing the error means the command ran **outside** the Nix shell. |
+| `error: toolchain '1.100.1-…' is not installed` (a rustup message) | A rustup shim was reached — cargo consults `$CARGO_HOME/bin` before `PATH`. The shell hook neutralizes this; seeing the error means the command ran **outside** the Nix shell. |
 | `NDK layout missing at …` on entering the android shell | The composed SDK lacks the NDK layout. Check the pinned versions against CI: `bash scripts/android_parity_gate.sh`. |
 | Android SDK license / unfree error | The SDK needs `allowUnfree` + `android_sdk.accept_license`, centralized in `shell-android.nix` config — do not remove them. |
 | `hash mismatch` when Nix downloads a pin | A hand-edited hash. `fetchTarball` verifies the NAR hash of the unpacked tree; regenerate pins with `bash scripts/update-nix-pins.sh`, never by hand. |

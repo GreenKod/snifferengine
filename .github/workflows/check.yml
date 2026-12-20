@@ -70,7 +70,7 @@ jobs:
       - name: Setup Rust Toolchain
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: 1.98.0
+          toolchain: 1.100.1
 
       - name: Check Formatting (cargo fmt)
         run: cargo fmt --all --check
@@ -145,7 +145,7 @@ jobs:
       - name: Setup Rust Toolchain
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: 1.98.0
+          toolchain: 1.100.1
           components: clippy
 
       - name: Cache Dependencies and Build Artifacts
@@ -190,7 +190,7 @@ jobs:
       - name: Setup Rust Toolchain
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: 1.98.0
+          toolchain: 1.100.1
           components: clippy
 
       - name: Cache Dependencies
@@ -238,7 +238,7 @@ jobs:
       - name: Setup Rust Toolchain
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: 1.98.0
+          toolchain: 1.100.1
           targets: aarch64-apple-darwin
           components: clippy
 
@@ -304,7 +304,7 @@ jobs:
       - name: Setup Rust Toolchain and Android Targets
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: 1.98.0
+          toolchain: 1.100.1
           targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android, i686-linux-android
           components: clippy
 
@@ -358,7 +358,7 @@ jobs:
       - name: Setup Rust Toolchain
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: 1.98.0
+          toolchain: 1.100.1
 
       - name: Cache Dependencies and Build Artifacts
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -403,7 +403,7 @@ jobs:
       - name: Setup Rust Toolchain (with llvm-tools)
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: 1.98.0
+          toolchain: 1.100.1
           components: llvm-tools-preview
 
       - name: Cache Dependencies and Build Artifacts

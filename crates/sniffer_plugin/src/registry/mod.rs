@@ -239,8 +239,7 @@ impl PluginRegistry {
         let broadcasts: Vec<(String, String)> = self
             .broadcast_queue
             .lock()
-            .map(|mut q| std::mem::take(&mut *q))
-            .unwrap_or_default();
+            .map_or_default(|mut q| std::mem::take(&mut *q));
 
         for (channel, payload_json) in broadcasts {
             for plugin in &self.plugins {

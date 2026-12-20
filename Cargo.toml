@@ -77,6 +77,7 @@ float_cmp = "allow"
 cast_possible_truncation = "allow"
 cast_precision_loss = "allow"
 cast_sign_loss = "allow"
+assert_is_empty = "allow"
 
 [patch.crates-io]
 # Locally patched crates. Upstream releases are tracked by the weekly
