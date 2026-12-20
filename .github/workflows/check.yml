@@ -369,14 +369,13 @@ jobs:
         run: bash scripts/perf_gate.sh
 
   # ==========================================
-  # STAGE 2c: Coverage Baseline (Report-First, Non-Blocking)
+  # STAGE 2c: Coverage Gate (Blocking, >= 55% Lines)
   # ==========================================
   coverage:
-    name: Coverage Baseline (Non-Blocking)
+    name: Coverage Gate (>= 55% Lines)
     runs-on: ubuntu-latest
     needs: changes
     if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.source == 'true' || needs.changes.outputs.ci == 'true'
-    continue-on-error: true
     timeout-minutes: 30
     steps:
       - name: Checkout Code
@@ -425,13 +424,14 @@ jobs:
           cargo llvm-cov report --json --summary-only --output-path coverage/summary.json
           cargo llvm-cov report --summary-only > coverage/summary.txt
           cat coverage/summary.txt
+          cargo llvm-cov report --summary-only --fail-under-lines 55
 
       - name: Publish Coverage Summary
         if: always()
         run: |
           if [ -f coverage/summary.txt ]; then
             {
-              echo "### Workspace Coverage Baseline (report-only, non-blocking)"
+              echo "### Workspace Coverage Gate (blocking floor: >= 55% lines)"
               echo ""
               echo '```text'
               cat coverage/summary.txt
@@ -584,6 +584,7 @@ jobs:
         validate-macos-aarch64,
         validate-android,
         perf-gates,
+        coverage,
       ]
     if: always()
     steps:
@@ -599,6 +600,7 @@ jobs:
             "macOS-Desktop:${{ needs.validate-macos-aarch64.result }}"
             "Android-NDK:${{ needs.validate-android.result }}"
             "Perf-Gates:${{ needs.perf-gates.result }}"
+            "Coverage:${{ needs.coverage.result }}"
           )
 
           FAILED=0
