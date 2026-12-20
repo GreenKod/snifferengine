@@ -24,6 +24,8 @@ pub fn android_log(prio: i32, msg: &str) {
         std::ffi::CString::new("SnifferLauncher"),
         std::ffi::CString::new(clean_msg),
     ) {
+        // SAFETY: `c_tag` and `c_msg` are valid NUL-terminated `CString`s alive for
+        // the duration of `__android_log_write`, which does not retain either pointer.
         unsafe {
             __android_log_write(prio, c_tag.as_ptr(), c_msg.as_ptr());
         }

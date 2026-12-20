@@ -71,6 +71,9 @@ pub fn spawn_render_thread(
     vsync_tx: crossbeam_channel::Sender<()>,
 ) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
+        // SAFETY: `ndk_context::android_context().vm()` returns the process-global
+        // `JavaVM*` initialized before `android_main`; checking non-null guards
+        // against detached/test environments.
         unsafe {
             let raw_vm = ndk_context::android_context()
                 .vm()

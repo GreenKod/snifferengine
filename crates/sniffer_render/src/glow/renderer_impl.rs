@@ -7,6 +7,7 @@ use sniffer_core::render::{ClipRegion, Renderer};
 impl Renderer for GlowRenderer {
     fn clear(&mut self, color: u32) {
         let col = batching::unpack_color(color);
+        // SAFETY: `self.gl` is current on the renderer thread.
         unsafe {
             self.gl.clear_color(col[0], col[1], col[2], col[3]);
             self.gl.clear(glow::COLOR_BUFFER_BIT);
@@ -90,6 +91,7 @@ impl Renderer for GlowRenderer {
         self.resolution = (width, height);
         self.cached_blur_texture = None;
         self.texture_cache.current_frame = self.texture_cache.current_frame.wrapping_add(1);
+        // SAFETY: `self.gl` is current on the renderer thread.
         unsafe {
             self.gl
                 .viewport(0, 0, f32_to_i32(width), f32_to_i32(height));
@@ -103,6 +105,7 @@ impl Renderer for GlowRenderer {
         self.flush_shapes();
         self.flush_images();
         self.flush_text();
+        // SAFETY: `self.gl` is current on the renderer thread.
         unsafe {
             self.ensure_quad_vao();
         }
@@ -282,6 +285,8 @@ impl Renderer for GlowRenderer {
             self.flush_shapes();
             self.flush_text();
 
+            // SAFETY: `self.gl` is current on the renderer thread; `glass_program` and
+            // pre-blurred `blurred` texture remain valid until teardown.
             unsafe {
                 self.ensure_quad_vao();
                 self.gl.viewport(
@@ -359,6 +364,7 @@ impl Renderer for GlowRenderer {
                 return;
             }
 
+            // SAFETY: `self.gl` is current on the renderer thread.
             unsafe {
                 self.ensure_quad_vao();
             }
@@ -376,6 +382,8 @@ impl Renderer for GlowRenderer {
                     .is_ok()
                     && let Some(ref pipeline) = self.blur_pipeline
                 {
+                    // SAFETY: `self.gl` is current on the renderer thread; `pipeline`
+                    // and `blur_program` belong to this renderer.
                     unsafe {
                         pipeline.capture_screen(&self.gl, screen_w, screen_h);
                         #[cfg(target_os = "android")]
@@ -400,6 +408,8 @@ impl Renderer for GlowRenderer {
             };
 
             if let Some(blurred_tex) = blurred_tex {
+                // SAFETY: `self.gl` is current on the renderer thread; `glass_program`
+                // and `blurred_tex` belong to this renderer.
                 unsafe {
                     self.gl.viewport(0, 0, screen_w, screen_h);
                     self.ensure_quad_vao();
@@ -496,6 +506,7 @@ impl Renderer for GlowRenderer {
 impl GlowRenderer {
     pub(crate) fn apply_current_clip(&mut self) {
         if self.clip_stack.is_empty() {
+            // SAFETY: `self.gl` is current on the renderer thread.
             unsafe {
                 self.gl.disable(glow::SCISSOR_TEST);
             }
@@ -505,6 +516,7 @@ impl GlowRenderer {
                 combined_bounds = region.intersect_screen_bounds(combined_bounds);
             }
 
+            // SAFETY: `self.gl` is current on the renderer thread.
             unsafe {
                 self.gl.enable(glow::SCISSOR_TEST);
                 let y = self.resolution.1 - combined_bounds.y - combined_bounds.height;
@@ -548,6 +560,7 @@ impl GlowRenderer {
     ) {
         let clip_data = self.sdf_clip_data();
         if let Some(loc) = u_rect {
+            // SAFETY: `self.gl` is current and caller bound the program owning `loc`.
             unsafe {
                 self.gl.uniform_4_f32(
                     Some(loc),
@@ -559,11 +572,13 @@ impl GlowRenderer {
             }
         }
         if let Some(loc) = u_radius {
+            // SAFETY: `self.gl` is current and caller bound the program owning `loc`.
             unsafe {
                 self.gl.uniform_1_f32(Some(loc), clip_data.radius);
             }
         }
         if let Some(loc) = u_inv_transform {
+            // SAFETY: `self.gl` is current and caller bound the program owning `loc`.
             unsafe {
                 self.gl
                     .uniform_matrix_3_f32_slice(Some(loc), false, &clip_data.inv_transform);

@@ -32,6 +32,7 @@ pub fn vm() -> Arc<JavaVM> {
     }
 
     let context = ndk_context::android_context();
+    // SAFETY: `ndk_context::android_context().vm()` yields the live process-global `JavaVM*`.
     let vm = unsafe { JavaVM::from_raw(context.vm().cast::<jni::sys::JavaVM>()) };
 
     let arc_vm = Arc::new(vm);
@@ -47,6 +48,8 @@ pub(crate) fn context<'local>(env: &Env<'local>) -> JObject<'local> {
     if raw.is_null() {
         return JObject::null();
     }
+    // SAFETY: `raw` is the non-null global Android `Context` jobject owned by
+    // the runtime for the process lifetime; borrowing it into `env` is valid.
     unsafe { JObject::from_raw(env, raw) }
 }
 
@@ -291,6 +294,8 @@ pub fn set_show_wallpaper_flag(app: &android_activity::AndroidApp) {
                 if ptr.is_null() {
                     return Ok(());
                 }
+                // SAFETY: `ptr` is the non-null `NativeActivity` jobject valid for
+                // the lifetime of `app` while attached to `env`.
                 let obj = unsafe { JObject::from_raw(env, ptr) };
                 if obj.is_null() {
                     return Ok(());

@@ -6,6 +6,8 @@ pub(crate) fn upload_font_texture(
     atlas_height: u32,
     atlas_pixels: &[u8],
 ) -> Result<glow::Texture, String> {
+    // SAFETY: Caller invokes font upload with a current GL context and
+    // `atlas_pixels` holds `atlas_width * atlas_height * 4` RGBA bytes.
     unsafe {
         let tex = gl
             .create_texture()
@@ -63,6 +65,8 @@ pub(crate) fn update_font_texture_sub(
     if width == 0 || height == 0 {
         return;
     }
+    // SAFETY: Caller guarantees `tex` belongs to the current GL context;
+    // row slicing is bounds-checked against `atlas_pixels.len()`.
     unsafe {
         gl.bind_texture(glow::TEXTURE_2D, Some(tex));
         gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);

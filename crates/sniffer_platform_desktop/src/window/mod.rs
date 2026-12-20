@@ -65,6 +65,8 @@ impl DesktopWindow {
             NonZeroU32::new(size.width).unwrap(),
             NonZeroU32::new(size.height).unwrap(),
         );
+        // SAFETY: `window` is alive and `surface_attributes` holds its valid
+        // raw window handle matching `gl_config`.
         let gl_surface =
             unsafe { gl_display.create_window_surface(&gl_config, &surface_attributes)? };
 
@@ -73,9 +75,13 @@ impl DesktopWindow {
                 3, 3,
             ))))
             .build(Some(window.window_handle().unwrap().as_raw()));
+        // SAFETY: `gl_display`, `gl_config`, and `context_attributes` are valid
+        // and the context is made current immediately on this thread.
         let gl_context = unsafe { gl_display.create_context(&gl_config, &context_attributes)? };
         let gl_context = gl_context.make_current(&gl_surface)?;
 
+        // SAFETY: `gl_context` is current on this thread and `get_proc_address`
+        // resolves OpenGL entry points from the active display.
         let gl = unsafe {
             glow::Context::from_loader_function(|s| {
                 let c_string = std::ffi::CString::new(s).unwrap();

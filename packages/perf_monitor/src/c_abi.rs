@@ -47,6 +47,8 @@ unsafe extern "C" fn guest_init(ctx: *mut c_void) -> i32 {
     if ctx.is_null() {
         return -1;
     }
+    // SAFETY: `ctx` was created by `sniffer_package_v1_create` via `Box::into_raw`
+    // and host guarantees exclusive access during `init`.
     let instance = unsafe { &mut *ctx.cast::<GuestInstance>() };
     if instance.vault.is_some() {
         return 0;
@@ -66,6 +68,7 @@ unsafe extern "C" fn guest_update(ctx: *mut c_void, dt_secs: f32) {
     if ctx.is_null() {
         return;
     }
+    // SAFETY: `ctx` is a live `GuestInstance` owned by this guest until `guest_destroy`.
     let instance = unsafe { &*ctx.cast::<GuestInstance>() };
     if let Some(vault) = instance.vault.as_ref() {
         instance.pkg.on_update(vault, dt_secs);
@@ -76,6 +79,7 @@ unsafe extern "C" fn guest_trim_memory(ctx: *mut c_void, level: u32) {
     if ctx.is_null() {
         return;
     }
+    // SAFETY: `ctx` is a live `GuestInstance` owned by this guest until `guest_destroy`.
     let instance = unsafe { &*ctx.cast::<GuestInstance>() };
     instance.pkg.on_memory_trim(map_trim_level(level));
 }
@@ -92,14 +96,20 @@ unsafe extern "C" fn guest_method_call(
         return -1;
     }
 
+    // SAFETY: `ctx` is a live `GuestInstance` until `guest_destroy`, and host
+    // keeps `method`/`payload` slice pointers valid for the duration of the call.
     let instance = unsafe { &*ctx.cast::<GuestInstance>() };
+    // SAFETY: Host guarantees `method` points to valid readable bytes for this call.
     let method = unsafe { method.as_str() }.unwrap_or("");
+    // SAFETY: Host guarantees `payload` points to valid readable bytes for this call.
     let payload = unsafe { payload.as_str() }.unwrap_or("");
 
     match instance.pkg.query_service(method, payload) {
         Ok(response) => {
             let bytes = response.as_bytes();
             let copy_len = bytes.len().min(out_cap);
+            // SAFETY: `out_buf` and `out_len` are non-null; `copy_len <= out_cap`
+            // bounds the write to the host-provided buffer.
             unsafe {
                 std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, copy_len);
                 *out_len = copy_len;
@@ -114,6 +124,8 @@ unsafe extern "C" fn guest_destroy(ctx: *mut c_void) {
     if ctx.is_null() {
         return;
     }
+    // SAFETY: `ctx` came from `Box::into_raw` in `sniffer_package_v1_create`, and
+    // the host calls `guest_destroy` at most once with exclusive ownership.
     let mut instance = unsafe { Box::from_raw(ctx.cast::<GuestInstance>()) };
     instance.pkg.on_unload();
     drop(instance);

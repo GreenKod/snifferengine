@@ -5,6 +5,7 @@ pub(crate) unsafe fn compile_program(
     vs_src: &str,
     fs_src: &str,
 ) -> Result<glow::Program, String> {
+    // SAFETY: Caller guarantees `gl` has a current OpenGL context on this thread.
     unsafe {
         let vs = gl.create_shader(glow::VERTEX_SHADER)?;
         gl.shader_source(vs, vs_src);

@@ -28,6 +28,8 @@ unsafe extern "C" fn mock_method(
 ) -> i32 {
     let reply = b"{\"status\":\"ok\"}";
     if out_cap >= reply.len() {
+        // SAFETY: Test caller passes a writable `out_buf` of at least `out_cap`
+        // bytes and a valid `out_len` pointer.
         unsafe {
             std::ptr::copy_nonoverlapping(reply.as_ptr(), out_buf, reply.len());
             *out_len = reply.len();
@@ -47,6 +49,7 @@ fn test_sniffer_slice_from_str() {
     let text = "hello sniffer";
     let slice = SnifferSlice::from_str(text);
     assert_eq!(slice.len, 13);
+    // SAFETY: `slice` borrows `text`, which outlives this call.
     unsafe {
         assert_eq!(slice.as_str(), Some("hello sniffer"));
     }

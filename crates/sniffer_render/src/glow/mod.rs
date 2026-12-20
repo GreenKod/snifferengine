@@ -85,19 +85,30 @@ pub(crate) fn f32_to_i32(value: f32) -> i32 {
 impl GlowRenderer {
     /// Create a renderer using the built-in bitmap font.
     ///
+    /// # Safety
+    ///
+    /// The OpenGL context associated with `gl` must be current on the calling thread.
+    ///
     /// # Errors
     ///
     /// Returns an error if GL object creation, shader compilation, or program linking fails.
     pub unsafe fn new(gl: glow::Context) -> Result<Self, String> {
+        // SAFETY: Caller guarantees `gl` has a current context on this thread.
         unsafe { Self::with_font(gl, None) }
     }
 
     /// Create a renderer using optional TTF font bytes.
     ///
+    /// # Safety
+    ///
+    /// The OpenGL context associated with `gl` must be current on the calling thread.
+    ///
     /// # Errors
     ///
     /// Returns an error if GL object creation, shader compilation, or program linking fails.
     pub unsafe fn with_font(gl: glow::Context, font_data: Option<&[u8]>) -> Result<Self, String> {
+        // SAFETY: Caller guarantees `gl` has a current context; `quad_bytes` views
+        // the initialized stack array `quad_vertices` with matching byte length.
         unsafe {
             let quad_vertices: [f32; 8] = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0];
 
@@ -424,6 +435,8 @@ impl GlowRenderer {
     #[inline]
     pub(crate) unsafe fn ensure_quad_vao(&mut self) {
         if self.current_vao != Some(self.quad_vertex_array) {
+            // SAFETY: Caller guarantees `self.gl` is current and `quad_vertex_array`
+            // was created by `with_font` and not yet destroyed.
             unsafe {
                 self.gl.bind_vertex_array(Some(self.quad_vertex_array));
             }
@@ -434,6 +447,8 @@ impl GlowRenderer {
     #[inline]
     pub(crate) unsafe fn ensure_text_instance_vao(&mut self) {
         if self.current_vao != Some(self.text_instance_vao) {
+            // SAFETY: Caller guarantees `self.gl` is current and `text_instance_vao`
+            // was created by `with_font` and not yet destroyed.
             unsafe {
                 self.gl.bind_vertex_array(Some(self.text_instance_vao));
             }
@@ -444,6 +459,8 @@ impl GlowRenderer {
     #[inline]
     pub(crate) unsafe fn ensure_shape_instance_vao(&mut self) {
         if self.current_vao != Some(self.shape_instance_vao) {
+            // SAFETY: Caller guarantees `self.gl` is current and `shape_instance_vao`
+            // was created by `with_font` and not yet destroyed.
             unsafe {
                 self.gl.bind_vertex_array(Some(self.shape_instance_vao));
             }
@@ -455,6 +472,8 @@ impl GlowRenderer {
     #[inline]
     pub(crate) unsafe fn ensure_image_instance_vao(&mut self) {
         if self.current_vao != Some(self.image_instance_vao) {
+            // SAFETY: Caller guarantees `self.gl` is current and `image_instance_vao`
+            // was created by `with_font` and not yet destroyed.
             unsafe {
                 self.gl.bind_vertex_array(Some(self.image_instance_vao));
             }
@@ -510,10 +529,13 @@ impl GlowRenderer {
         let th = target_h as i32;
 
         if let Some(ref mut pipeline) = self.blur_pipeline {
+            // SAFETY: `self.gl` is current on the renderer thread and `pipeline` was
+            // allocated on the same GL context.
             unsafe {
                 pipeline.ensure_size(&self.gl, tw, th)?;
             }
         } else {
+            // SAFETY: `self.gl` is current on the renderer thread.
             let pipeline = unsafe { blur::BlurPipeline::new(&self.gl, tw, th, factor)? };
             self.blur_pipeline = Some(pipeline);
         }
@@ -565,6 +587,7 @@ impl GlowRenderer {
         text::draw_text_impl(self, "W", 0.0, 0.0, 12.0, alpha_zero);
         self.flush_text();
 
+        // SAFETY: `self.gl` is current on the renderer thread; toggles scissor state only.
         unsafe {
             self.gl.enable(glow::SCISSOR_TEST);
             self.gl.scissor(0, 0, 1, 1);
@@ -586,6 +609,8 @@ impl GlowRenderer {
     ) -> Result<(), String> {
         let (w_usize, h_usize) = (width as usize, height as usize);
         let mut pixels = vec![0u8; w_usize * h_usize * 4];
+        // SAFETY: `self.gl` is current and `pixels` provides `width * height * 4`
+        // writable bytes matching `RGBA` + `UNSIGNED_BYTE`.
         unsafe {
             self.gl.read_pixels(
                 0,

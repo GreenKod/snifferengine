@@ -219,6 +219,8 @@ impl QuadBatch {
     #[inline]
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
+        // SAFETY: `QuadInstanceData` is a `#[repr(C)]` plain-old-data struct of `f32`
+        // arrays with no padding or uninitialized bytes; `self.instances` is initialized.
         unsafe {
             std::slice::from_raw_parts(
                 self.instances.as_ptr().cast::<u8>(),
@@ -322,6 +324,8 @@ impl ImageBatch {
     #[inline]
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
+        // SAFETY: `ImageInstanceData` is a `#[repr(C)]` plain-old-data struct of `f32`
+        // arrays with no padding or uninitialized bytes; `self.instances` is initialized.
         unsafe {
             std::slice::from_raw_parts(
                 self.instances.as_ptr().cast::<u8>(),
@@ -384,6 +388,7 @@ impl TextBatch {
     #[inline]
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
+        // SAFETY: `f32` is initialized plain-old-data; byte length matches `self.vertices`.
         unsafe {
             std::slice::from_raw_parts(
                 self.vertices.as_ptr().cast::<u8>(),
@@ -427,6 +432,8 @@ impl GlowRenderer {
             return;
         }
 
+        // SAFETY: `self.gl` is current on the renderer thread; `shape_program` and
+        // `shape_instance_vao`/`shape_instance_vbo` remain valid until teardown.
         unsafe {
             self.gl.use_program(Some(self.shape_program));
             self.ensure_shape_instance_vao();
@@ -479,6 +486,8 @@ impl GlowRenderer {
         };
         let atlas_tex = atlas.texture;
 
+        // SAFETY: `self.gl` is current on the renderer thread; `image_program`,
+        // `image_instance_vao`/`image_instance_vbo`, and `atlas_tex` remain valid.
         unsafe {
             self.gl.use_program(Some(self.image_program));
             self.ensure_image_instance_vao();
@@ -724,6 +733,8 @@ impl GlowRenderer {
 
         let mut col = unpack_color(color);
         col[3] *= self.global_alpha;
+        // SAFETY: `self.gl` is current on the renderer thread; `shape_program` and
+        // `quad_vertex_array` remain valid until teardown.
         unsafe {
             self.gl.use_program(Some(self.shape_program));
             self.ensure_quad_vao();

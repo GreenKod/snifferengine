@@ -31,6 +31,8 @@ impl GlowRenderer {
             && id != "__system_wallpaper__"
         {
             if let Some(ref mut atlas) = self.icon_atlas {
+                // SAFETY: `self.gl` is current on the renderer thread; `atlas` checks
+                // dimensions and `rgba_pixels` holds packed RGBA data.
                 if unsafe { atlas.upload(&self.gl, id, rgba_pixels, width, height) }.is_ok() {
                     return;
                 }
@@ -48,6 +50,7 @@ impl GlowRenderer {
         }
 
         if let Some(removed) = self.texture_cache.remove(id) {
+            // SAFETY: `self.gl` is current and owns `removed.texture`.
             unsafe {
                 self.gl.delete_texture(removed.texture);
             }
@@ -57,6 +60,8 @@ impl GlowRenderer {
                 .saturating_sub(removed.size_bytes);
         }
 
+        // SAFETY: `self.gl` is current on the renderer thread; evicts and replaces
+        // textures belonging to this GL context with bounds-checked RGBA bytes.
         unsafe {
             let current_frame = self.texture_cache.current_frame;
             while (self.texture_cache.total_vram_bytes + new_size
@@ -146,6 +151,7 @@ impl GlowRenderer {
         }
 
         if let Some(removed) = self.texture_cache.remove(alias) {
+            // SAFETY: `self.gl` is current and owns `removed.texture`.
             unsafe {
                 self.gl.delete_texture(removed.texture);
             }
@@ -165,6 +171,8 @@ impl GlowRenderer {
     }
 
     pub fn trim_memory_level(&mut self, level: MemoryTrimLevel) {
+        // SAFETY: `self.gl` is current on the renderer thread; deletes textures and
+        // pipelines owned by this renderer.
         unsafe {
             match level {
                 MemoryTrimLevel::Normal => {
@@ -259,6 +267,7 @@ impl GlowRenderer {
     }
 
     pub(crate) fn load_wallpaper_impl(&mut self, rgba_pixels: &[u8], width: u32, height: u32) {
+        // SAFETY: `self.gl` is current and owns any cached wallpaper textures.
         unsafe {
             if let Some(removed) = self.texture_cache.remove("__system_wallpaper__") {
                 self.gl.delete_texture(removed.texture);
@@ -306,6 +315,8 @@ impl GlowRenderer {
             return;
         };
 
+        // SAFETY: `self.gl` is current on the renderer thread; `pipeline`, `wallpaper_tex`,
+        // and `self.blur_program` are valid on this GL context.
         unsafe {
             // Render the wallpaper into fbo_a at the small resolution (the
             // first Kawase pass doubles as a downsample).
@@ -477,6 +488,8 @@ impl GlowRenderer {
             // Flush any pending batched icons before switching to a different texture
             self.flush_images();
 
+            // SAFETY: `self.gl` is current on the renderer thread; `image_program`,
+            // `quad_vertex_array`, and `handle.texture` are valid on this context.
             unsafe {
                 self.gl.use_program(Some(self.image_program));
                 self.ensure_quad_vao();

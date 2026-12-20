@@ -104,6 +104,9 @@ pub fn load_manifest_into_registry(
         // 3. Dynamic library loading & C ABI v1 handshake (ADR 002)
         match manifest.package.kind {
             ManifestPackageKind::Service => {
+                // SAFETY: `lib_path` was canonicalized within the trusted packages root
+                // and (when declared) passed SHA-256 verification above; `load_c_abi_package`
+                // validates the ADR 001 magic/ABI header before calling any lifecycle hook.
                 let (pkg, handle) =
                     unsafe { crate::loader::load_c_abi_package(&lib_path, PackageKind::Service) }?;
                 registry.register_dynamic_service(pkg, handle);

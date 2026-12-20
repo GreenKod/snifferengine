@@ -165,6 +165,8 @@ impl FontAtlas {
 
         let new_texture = upload_font_texture(gl, atlas_w, new_height, &self.atlas_pixels)?;
 
+        // SAFETY: `new_texture` succeeded on the current GL context, so the
+        // superseded `self.texture` handle can be deleted immediately.
         unsafe {
             gl.delete_texture(self.texture);
         }

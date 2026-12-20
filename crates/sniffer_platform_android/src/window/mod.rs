@@ -13,9 +13,11 @@ pub struct EglContextState {
 impl EglContextState {
     #[allow(clippy::missing_errors_doc)]
     pub fn new() -> Result<Self, String> {
+        // SAFETY: Loads the system EGL 1.5 shared library via `khronos-egl`.
         let egl = unsafe { khronos_egl::DynamicInstance::<khronos_egl::EGL1_5>::load_required() }
             .map_err(|e| format!("Failed to load EGL library: {e}"))?;
 
+        // SAFETY: `DEFAULT_DISPLAY` is always a valid native display token on Android.
         let display = unsafe {
             egl.get_display(khronos_egl::DEFAULT_DISPLAY)
                 .ok_or_else(|| "Failed to get EGL display".to_string())?
@@ -100,6 +102,8 @@ impl EglContextState {
 
         self.unbind();
 
+        // SAFETY: Caller guarantees `native_window_ptr` is a valid non-null
+        // `ANativeWindow*` alive while the EGL surface is bound.
         let surface = unsafe {
             // 1 = WINDOW_FORMAT_RGBA_8888 (enables hardware alpha channel blending with system wallpaper)
             ndk_sys::ANativeWindow_setBuffersGeometry(native_window_ptr.cast(), 0, 0, 1_i32);
@@ -125,6 +129,7 @@ impl EglContextState {
         self.surface = Some(surface);
 
         if self.renderer.is_none() {
+            // SAFETY: `self.context` and `surface` were just made current on this thread.
             let gl = unsafe {
                 glow::Context::from_loader_function(|name| {
                     self.egl
@@ -133,6 +138,7 @@ impl EglContextState {
                 })
             };
             // Audiowide font is embedded within the binary
+            // SAFETY: `self.context` is current on this thread.
             let glow_renderer = unsafe { GlowRenderer::with_font(gl, Some(FONT_BYTES))? };
             self.renderer = Some(glow_renderer);
         }
