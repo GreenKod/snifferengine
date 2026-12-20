@@ -167,3 +167,27 @@ fn plugin_unload_flushes_the_pending_cache_write() {
         "the flushed write must contain the last UI state"
     );
 }
+
+#[test]
+fn flush_cache_write_now_completes_synchronously_before_returning() {
+    let cache_path = unique_temp_path("sync_flush");
+    let _tree = register_bindings(&cache_path, &[set_ui_script("sync_value")]);
+
+    assert!(
+        !cache_path.exists(),
+        "debounce window must still be open before explicit flush"
+    );
+
+    sniffer_plugin::js::bindings_ui::flush_cache_write_now(&cache_path);
+
+    // No polling or sleep: flush_cache_write_now must have persisted synchronously.
+    assert!(
+        cache_path.exists(),
+        "flush_cache_write_now must persist the pending tree before returning"
+    );
+    assert_eq!(
+        cached_label_text(&cache_path).as_deref(),
+        Some("sync_value"),
+        "synchronously flushed cache must contain the latest UI state"
+    );
+}

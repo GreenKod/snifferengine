@@ -1,14 +1,27 @@
 use sniffer_core::vault::DataVault;
 use sniffer_pkg::error::PackageError;
 use std::sync::{
-    Arc,
+    Arc, Condvar, Mutex, PoisonError,
     atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
 };
 use std::thread;
 use std::time::Duration;
 
+/// Waits for `dur` or returns `true` immediately when shutdown is signaled.
+fn wait_or_stop(stop_signal: &(Mutex<bool>, Condvar), running: &AtomicBool, dur: Duration) -> bool {
+    let (lock, cvar) = stop_signal;
+    let guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+    let (guard, _) = cvar
+        .wait_timeout_while(guard, dur, |stopped| {
+            !*stopped && running.load(Ordering::Relaxed)
+        })
+        .unwrap_or_else(PoisonError::into_inner);
+    *guard || !running.load(Ordering::Relaxed)
+}
+
 pub fn spawn_worker_thread(
     running: Arc<AtomicBool>,
+    stop_signal: Arc<(Mutex<bool>, Condvar)>,
     poll_ms: Arc<AtomicU64>,
     cpu_bits: Arc<AtomicU32>,
     mem_bits: Arc<AtomicU32>,
@@ -22,7 +35,9 @@ pub fn spawn_worker_thread(
         .spawn(move || {
             // Warm-up: first refresh establishes the CPU baseline.
             sys.refresh_cpu_usage();
-            thread::sleep(Duration::from_millis(200));
+            if wait_or_stop(&stop_signal, &running, Duration::from_millis(200)) {
+                return;
+            }
 
             while running.load(Ordering::Relaxed) {
                 sys.refresh_cpu_usage();
@@ -46,7 +61,9 @@ pub fn spawn_worker_thread(
                 );
 
                 let interval = poll_ms.load(Ordering::Relaxed);
-                thread::sleep(Duration::from_millis(interval));
+                if wait_or_stop(&stop_signal, &running, Duration::from_millis(interval)) {
+                    break;
+                }
             }
         })
         .map_err(|e| PackageError::Init(e.to_string()))

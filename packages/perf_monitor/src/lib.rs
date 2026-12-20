@@ -17,7 +17,7 @@ use sniffer_core::vault::DataVault;
 use sniffer_pkg::error::PackageError;
 use sniffer_pkg::package::{LauncherPackage, MemoryTrimLevel, PackageKind, PackageMeta};
 use std::sync::{
-    Arc, Mutex,
+    Arc, Condvar, Mutex,
     atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
 };
 use std::thread;
@@ -27,6 +27,8 @@ pub struct PerfMonitorPackage {
     meta: PackageMeta,
     /// Set to `false` in `on_unload` to stop the background thread.
     running: Arc<AtomicBool>,
+    /// Condition variable paired with a stop flag to wake the worker immediately on unload.
+    stop_signal: Arc<(Mutex<bool>, Condvar)>,
     /// Background polling interval in milliseconds; adjusted by `MemoryTrimLevel`.
     poll_interval_ms: Arc<AtomicU64>,
     /// Latest CPU usage percentage (0–100) stored as `f32` bits.
@@ -52,6 +54,7 @@ impl PerfMonitorPackage {
                 kind: PackageKind::Service,
             },
             running: Arc::new(AtomicBool::new(false)),
+            stop_signal: Arc::new((Mutex::new(false), Condvar::new())),
             poll_interval_ms: Arc::new(AtomicU64::new(POLL_INTERVAL_DEFAULT_MS)),
             cpu_usage_bits: Arc::new(AtomicU32::new(0_f32.to_bits())),
             mem_mb_bits: Arc::new(AtomicU32::new(0_f32.to_bits())),
@@ -93,10 +96,18 @@ impl LauncherPackage for PerfMonitorPackage {
     }
 
     fn on_init(&mut self, vault: Arc<DataVault>) -> Result<(), PackageError> {
+        let mut stopped = self
+            .stop_signal
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *stopped = false;
+        drop(stopped);
         self.running.store(true, Ordering::SeqCst);
 
         let handle = worker::spawn_worker_thread(
             Arc::clone(&self.running),
+            Arc::clone(&self.stop_signal),
             Arc::clone(&self.poll_interval_ms),
             Arc::clone(&self.cpu_usage_bits),
             Arc::clone(&self.mem_mb_bits),
@@ -134,6 +145,15 @@ impl LauncherPackage for PerfMonitorPackage {
 
     fn on_unload(&mut self) {
         self.running.store(false, Ordering::SeqCst);
+        {
+            let mut stopped = self
+                .stop_signal
+                .0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *stopped = true;
+            self.stop_signal.1.notify_all();
+        }
         if let Ok(mut guard) = self.thread_handle.lock() {
             if let Some(handle) = guard.take() {
                 let _ = handle.join();

@@ -169,3 +169,23 @@ fn query_get_devkit_telemetry_returns_valid_json() {
     assert!(v["frame_time_ms"].is_number());
     assert!(v["touch"]["gesture"].is_string());
 }
+
+#[test]
+fn unload_wakes_worker_immediately_during_long_poll_interval() {
+    let mut pkg = PerfMonitorPackage::new();
+    pkg.poll_interval_ms.store(10_000, Ordering::Relaxed);
+    let vault = make_vault();
+
+    assert!(pkg.on_init(vault).is_ok());
+    std::thread::sleep(std::time::Duration::from_millis(25));
+
+    let start = std::time::Instant::now();
+    pkg.on_unload();
+    let elapsed = start.elapsed();
+
+    assert!(
+        elapsed < std::time::Duration::from_millis(500),
+        "on_unload blocked for {elapsed:?} despite Condvar shutdown signal"
+    );
+    assert!(!pkg.running.load(Ordering::Relaxed));
+}

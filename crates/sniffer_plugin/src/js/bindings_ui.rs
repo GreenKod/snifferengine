@@ -29,7 +29,7 @@ enum CacheWriterMsg {
     Schedule { path: PathBuf, tree: SharedUiTree },
     /// Persists the pending state for a path immediately (plugin unload) and drops
     /// it from the schedule so the tree handle can be released.
-    FlushNow { path: PathBuf },
+    FlushNow { path: PathBuf, ack: SyncSender<()> },
 }
 
 static CACHE_WRITER_TX: OnceLock<SyncSender<CacheWriterMsg>> = OnceLock::new();
@@ -55,14 +55,22 @@ fn schedule_cache_write(path: PathBuf, tree: SharedUiTree) {
     let _ = cache_writer().try_send(CacheWriterMsg::Schedule { path, tree });
 }
 
-/// Persists a plugin's pending cache write immediately.
+/// Persists a plugin's pending cache write immediately and waits until the
+/// writer finishes flushing (bounded by a short timeout so shutdown cannot hang).
 ///
 /// Called on plugin unload so shutdown cannot lose the final UI state to the
-/// debounce timer.
+/// debounce timer or channel backpressure.
 pub fn flush_cache_write_now(path: &Path) {
-    let _ = cache_writer().try_send(CacheWriterMsg::FlushNow {
-        path: path.to_path_buf(),
-    });
+    let (ack_tx, ack_rx) = sync_channel::<()>(1);
+    if cache_writer()
+        .send(CacheWriterMsg::FlushNow {
+            path: path.to_path_buf(),
+            ack: ack_tx,
+        })
+        .is_ok()
+    {
+        let _ = ack_rx.recv_timeout(Duration::from_secs(2));
+    }
 }
 
 fn run_cache_writer(rx: Receiver<CacheWriterMsg>) {
@@ -80,10 +88,11 @@ fn run_cache_writer(rx: Receiver<CacheWriterMsg>) {
             Ok(CacheWriterMsg::Schedule { path, tree }) => {
                 pending.insert(path, (tree, Instant::now() + CACHE_WRITE_DEBOUNCE));
             }
-            Ok(CacheWriterMsg::FlushNow { path }) => {
+            Ok(CacheWriterMsg::FlushNow { path, ack }) => {
                 if let Some((tree, _)) = pending.remove(&path) {
                     write_tree_snapshot(&path, &tree);
                 }
+                let _ = ack.send(());
             }
             Err(RecvTimeoutError::Timeout) => {
                 let now = Instant::now();
