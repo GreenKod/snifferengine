@@ -6,12 +6,13 @@ use super::types::{
 use crate::package::{LauncherPackage, PackageKind};
 use sniffer_core::vault::DataVault;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-static mut MOCK_DESTROYED: bool = false;
-static mut MOCK_INITIALIZED: bool = false;
+static MOCK_DESTROYED: AtomicBool = AtomicBool::new(false);
+static MOCK_INITIALIZED: AtomicBool = AtomicBool::new(false);
 
 unsafe extern "C" fn mock_init(_ctx: *mut std::ffi::c_void) -> i32 {
-    unsafe { MOCK_INITIALIZED = true };
+    MOCK_INITIALIZED.store(true, Ordering::SeqCst);
     0
 }
 
@@ -38,7 +39,7 @@ unsafe extern "C" fn mock_method(
 }
 
 unsafe extern "C" fn mock_destroy(_ctx: *mut std::ffi::c_void) {
-    unsafe { MOCK_DESTROYED = true };
+    MOCK_DESTROYED.store(true, Ordering::SeqCst);
 }
 
 #[test]
@@ -99,10 +100,8 @@ fn test_c_abi_adapter_lifecycle_and_destroy() {
         instance: dummy_instance,
     };
 
-    unsafe {
-        MOCK_DESTROYED = false;
-        MOCK_INITIALIZED = false;
-    }
+    MOCK_DESTROYED.store(false, Ordering::SeqCst);
+    MOCK_INITIALIZED.store(false, Ordering::SeqCst);
 
     {
         let mut adapter =
@@ -117,16 +116,12 @@ fn test_c_abi_adapter_lifecycle_and_destroy() {
         // Test init
         let vault = Arc::new(DataVault::new(None));
         adapter.on_init(vault).expect("init ok");
-        unsafe {
-            assert!(MOCK_INITIALIZED);
-            assert!(!MOCK_DESTROYED);
-        }
+        assert!(MOCK_INITIALIZED.load(Ordering::SeqCst));
+        assert!(!MOCK_DESTROYED.load(Ordering::SeqCst));
     }
 
     // After dropping adapter, mock_destroy must have been invoked!
-    unsafe {
-        assert!(MOCK_DESTROYED);
-    }
+    assert!(MOCK_DESTROYED.load(Ordering::SeqCst));
 }
 
 #[test]
