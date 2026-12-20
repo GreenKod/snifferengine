@@ -135,3 +135,16 @@ pub struct SnifferPackageVTableV1 {
 ### Negative / Trade-offs
 - Writing low-level FFI bridges requires careful pointer handling compared to pure Rust trait objects.
 - String serialization across the C ABI incurs minimal memcpy overhead for method calls (negligible for IPC/method calls).
+
+---
+
+## 6. Migration Note (2026-12-01)
+
+ADR 002 narrows the operational scope of this contract without changing its wire format:
+
+- The loader accepts exactly one entry point, `sniffer_package_v1_create`. The legacy `pkg_create` / `pkg_create_widget` Rust-ABI symbols were removed; there is no fallback.
+- `PackageKind` is taken from the manifest. ABI v1 hosts **services only**, because the vtable has no render hook.
+- Dynamic widgets require a future ABI v2 render contract.
+- Android dynamic loading remains a separate follow-up; Android ships static built-ins for now.
+
+See [`adr_002_package_loading_model.md`](adr_002_package_loading_model.md) for the two-tier model and migration order.

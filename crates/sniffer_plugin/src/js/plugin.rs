@@ -135,7 +135,7 @@ impl JsPlugin {
                         pkg_registry,
                         has_active_timers: has_active_timers_worker,
                     },
-                );
+                )?;
 
                 if let Err(e) = ctx.eval::<Value, _>(IPC_PREAMBLE.as_bytes()) {
                     if let Some(exc) = ctx.catch().as_exception() {
@@ -425,10 +425,11 @@ impl UiPlugin for JsPlugin {
         &JS_PLUGIN_SUBSCRIPTIONS
     }
 
-    fn build_ui(&self) -> Option<Element> {
+    fn build_ui(&self) -> Option<Arc<Element>> {
         if let Ok(lock) = self.ui_tree.lock() {
-            // The platform owns the tree it renders, so hand out a snapshot there.
-            return lock.as_ref().map(|tree| (**tree).clone());
+            // Share the published tree: the platform owns the handle, and the
+            // plugin swaps the `Arc` (never mutates it) on the next `set_ui`.
+            return lock.as_ref().cloned();
         }
         None
     }
@@ -524,6 +525,37 @@ mod tests {
             UiPlugin::subscriptions(&plugin),
             &[WILDCARD_WIDGET_ID],
             "JS onEvent performs its own routing, so it must receive all scoped events"
+        );
+    }
+
+    #[test]
+    fn build_ui_shares_cached_root_arc_without_deep_cloning() {
+        let (tx, _rx) = unbounded();
+        let published = Arc::new(Element::Container {
+            id: Some("root".to_string()),
+            style: sniffer_core::style::Style::default(),
+            children: vec![Element::Label {
+                id: Some("greeting".to_string()),
+                text: "hello".to_string(),
+                style: sniffer_core::style::Style::default(),
+            }],
+        });
+        let plugin = JsPlugin {
+            msg_tx: tx,
+            ui_tree: Arc::new(Mutex::new(Some(Arc::clone(&published)))),
+            has_active_timers: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        };
+
+        let first = UiPlugin::build_ui(&plugin).expect("cached root must be returned");
+        let second = UiPlugin::build_ui(&plugin).expect("cached root must stay shared");
+
+        assert!(
+            Arc::ptr_eq(&published, &first),
+            "build_ui must return a shared Arc handle, not a deep clone"
+        );
+        assert!(
+            Arc::ptr_eq(&first, &second),
+            "repeated build_ui calls without state changes must share the same Arc"
         );
     }
 }

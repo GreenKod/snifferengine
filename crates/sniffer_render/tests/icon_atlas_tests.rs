@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_render::glow::textures::{AtlasRegion, IconAtlas};
 use std::num::NonZeroU32;
 

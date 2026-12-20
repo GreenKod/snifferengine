@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(not(target_os = "android"))]
 
 use sniffer_core::types::Action;
@@ -35,8 +36,8 @@ fn dispatch(registry: &PluginRegistry, bus: &EventBus) {
 }
 
 fn current_label_text(plugin: &JsPlugin) -> Option<String> {
-    match UiPlugin::build_ui(plugin)? {
-        sniffer_core::types::Element::Label { text, .. } => Some(text),
+    match UiPlugin::build_ui(plugin)?.as_ref() {
+        sniffer_core::types::Element::Label { text, .. } => Some(text.clone()),
         _ => None,
     }
 }

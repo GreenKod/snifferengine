@@ -9,7 +9,7 @@ license = "Apache-2.0"
 min_engine_version = "0.1.0"
 
 [entry]
-symbol = "sniffer_pkg_create"
+symbol = "sniffer_package_v1_create"
 library_name = "pkg_perfmon"
 
 [permissions]

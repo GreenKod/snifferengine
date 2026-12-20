@@ -62,6 +62,15 @@ impl PackageRegistry {
         self.services.len()
     }
 
+    /// Returns `true` if a service package with `id` is already registered.
+    ///
+    /// Discovery uses this so statically linked built-ins win over a dynamic
+    /// package that declares the same id.
+    #[must_use]
+    pub fn has_service(&self, id: &str) -> bool {
+        self.services.iter().any(|entry| entry.pkg.meta().id == id)
+    }
+
     /// Returns the number of registered widget packages.
     pub fn widget_count(&self) -> usize {
         self.widgets.len()

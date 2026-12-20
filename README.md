@@ -17,7 +17,7 @@ SnifferEngine provides a single unified Rust facade (`sniffer_engine`) and a zer
 - **Zero-Boilerplate Declarative JS UI (`SnifferUI`):** Write reactive UI plugins in vanilla JavaScript (`SnifferUI.start`, `SnifferUI.setState`, `SnifferUI.on`) executed inside a memory-capped, watchdog-protected QuickJS runtime with direct Rust AST deserialization (`host_set_ui_fast`).
 - **OpenGL ES 3.0 / Glow Renderer:** Instanced geometry batching, SDF and color emoji font atlas caching, multi-pass Dual-Kawase frosted glass backdrop blur, and hierarchical scissor/stencil clipping.
 - **Single Facade Crate:** Host applications depend only on `sniffer_engine` (`sniffer_engine::prelude::*`, `sniffer_engine::run_desktop()`, `sniffer_engine::run_android(app)`).
-- **Versioned C ABI Native Packages:** Extend the engine with dynamically verified `.so` / `.dll` native packages (`sniffer_pkg`).
+- **Versioned C ABI Native Services:** Build with statically linked packages, or opt into runtime `.so` / `.dll` **service** packages on desktop through the versioned C ABI (`sniffer_pkg`, ADR 001/002). Native widgets stay statically linked under ABI v1.
 
 ---
 
@@ -46,12 +46,16 @@ flowchart TD
 | [`crates/sniffer_core`](crates/sniffer_core)                         | Platform-agnostic UI AST (`Element`), Flexbox layout (`Taffy`), spring/scroll physics, and `DataVault`.       |
 | [`crates/sniffer_render`](crates/sniffer_render)                     | OpenGL / Glow renderer, Dual-Kawase backdrop blur, text shaping, and batching.                                |
 | [`crates/sniffer_plugin`](crates/sniffer_plugin)                     | Sandboxed QuickJS runtime, capability permission manager, watchdog, and SHA-256 manifest loader.              |
-| [`crates/sniffer_pkg`](crates/sniffer_pkg)                           | Versioned C ABI dynamic package loader (`ADR 001`) and cryptographic package verification.                    |
+| [`crates/sniffer_pkg`](crates/sniffer_pkg)                           | Two-tier package model (ADR 002): static built-ins plus a versioned C ABI v1 dynamic **service** loader on desktop (ADR 001), with SHA-256 verification. |
 | [`crates/sniffer_platform_android`](crates/sniffer_platform_android) | Android `NativeActivity` event loop, multi-pointer velocity tracker, and JNI bridge.                          |
 | [`crates/sniffer_platform_desktop`](crates/sniffer_platform_desktop) | Desktop windowing, input simulation, and headless/visual smoke testing runner.                                |
 | [`packages/scroll_view`](packages/scroll_view)                       | Native scroll container package (`pkg_scroll`).                                                               |
 | [`packages/perf_monitor`](packages/perf_monitor)                     | Frame-time and memory telemetry package (`pkg_perfmon`).                                                      |
 | [`framework/`](framework)                                            | `SnifferUI` declarative JavaScript runtime (`sniffer_ui.js`, `core.js`, `types.d.ts`).                        |
+
+### Native Packages
+
+`pkg_scroll` and `pkg_perfmon` are compiled in as built-ins. Desktop builds can additionally load C ABI v1 **service** packages at runtime: point `SNIFFER_PACKAGES_DIR` at a trusted directory whose subdirectories each contain a `PackageManifest.toml` and the matching `.so` / `.dll`. Native widgets are statically linked under ABI v1; dynamic widgets await a future ABI v2. See [`crates/sniffer_pkg/docs/adr_002_package_loading_model.md`](crates/sniffer_pkg/docs/adr_002_package_loading_model.md).
 
 ---
 
@@ -135,6 +139,14 @@ SnifferUI.onDismiss("close_sheet", () => {
 });
 ```
 
+> **State updates are shallow.** `SnifferUI.setState` re-renders when a
+> top-level value changes by primitive value or reference. Mutating a nested
+> object/array in place (`SnifferUI.getState().items.push(x)`) is intentionally
+> not detected by default for performance; replace the container
+> (`setState({ items: [...] })`), call `SnifferUI.forceUpdate(true)` after the
+> mutation, or opt into bounded structural comparison with
+> `SnifferUI.setState(patch, { structural: true })`.
+
 ---
 
 ## Development Environment (Nix)
@@ -142,7 +154,7 @@ SnifferUI.onDismiss("close_sheet", () => {
 One command, everything included, nothing floating:
 
 ```bash
-nix-shell                            # host environment: pinned Rust 1.98.0 (parsed
+nix-shell                            # host environment: pinned Rust 1.100.1 (parsed
                                      # from rust-toolchain.toml), GL/X11/Wayland
                                      # libraries, build tools, check.sh runtime
 nix-shell --run "cargo test"         # one command inside, no interactive shell
@@ -169,7 +181,7 @@ Pin bumps and maintenance have their own guide:
 | Symptom | Meaning / fix |
 | ------- | ------------- |
 | `Toolchain parity FAILED` or `Toolchain resolution FAILED` on shell entry | A host toolchain is shadowing the pinned one; the hook prints expected vs resolved. Run builds inside `nix-shell`, not on the host PATH. |
-| `error: toolchain '1.98.0-…' is not installed` (a rustup message) | A rustup shim was reached — cargo consults `$CARGO_HOME/bin` before `PATH`. The shell hook neutralizes this; seeing the error means the command ran **outside** the Nix shell. |
+| `error: toolchain '1.100.1-…' is not installed` (a rustup message) | A rustup shim was reached — cargo consults `$CARGO_HOME/bin` before `PATH`. The shell hook neutralizes this; seeing the error means the command ran **outside** the Nix shell. |
 | `NDK layout missing at …` on entering the android shell | The composed SDK lacks the NDK layout. Check the pinned versions against CI: `bash scripts/android_parity_gate.sh`. |
 | Android SDK license / unfree error | The SDK needs `allowUnfree` + `android_sdk.accept_license`, centralized in `shell-android.nix` config — do not remove them. |
 | `hash mismatch` when Nix downloads a pin | A hand-edited hash. `fetchTarball` verifies the NAR hash of the unpacked tree; regenerate pins with `bash scripts/update-nix-pins.sh`, never by hand. |

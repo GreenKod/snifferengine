@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_core::types::Element;
 use sniffer_core::virtualization::{ElementPool, POOL_MAX_CAPACITY, VirtualPageManager};
 

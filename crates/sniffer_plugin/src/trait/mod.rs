@@ -42,9 +42,13 @@ pub trait UiPlugin: Send + Sync {
 
     /// Ask the plugin to provide the initial UI layout tree.
     ///
+    /// The tree is shared through an `Arc`: the platform clones the handle, not
+    /// the element graph, and the plugin replaces (never mutates) the handle on
+    /// the next `set_ui`.
+    ///
     /// If multiple plugins provide a layout, the system may use the first one or merge them.
     /// Default implementation returns `None`, indicating the plugin doesn't define layout.
-    fn build_ui(&self) -> Option<sniffer_core::types::Element> {
+    fn build_ui(&self) -> Option<std::sync::Arc<sniffer_core::types::Element>> {
         None
     }
 

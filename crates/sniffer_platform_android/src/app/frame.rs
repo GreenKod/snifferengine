@@ -2,6 +2,7 @@ use super::bridge::SharedRenderState;
 use super::physics_sync;
 use super::state::AppState;
 use android_activity::AndroidApp;
+use sniffer_core::sync::write_or_recover;
 use sniffer_core::types::Element;
 use sniffer_core::ui::event::UiEvent;
 use sniffer_core::{ScreenMetrics, Size, calculate_layout};
@@ -28,8 +29,8 @@ fn resolve_viewport_metrics(
 ) -> Option<ViewportMetrics> {
     let (width, height) = if let Some(window) = app.native_window() {
         (
-            f32::from(u16::try_from(window.width()).expect("window width fits in u16")),
-            f32::from(u16::try_from(window.height()).expect("window height fits in u16")),
+            f32::from(u16::try_from(window.width()).unwrap_or(u16::MAX)),
+            f32::from(u16::try_from(window.height()).unwrap_or(u16::MAX)),
         )
     } else {
         state.layout.cached_screen_size
@@ -123,8 +124,10 @@ fn sync_ui_tree_and_virtualization(
     let b0 = std::time::Instant::now();
     if ui_changed || is_first_frame {
         if let Some(new_root) = state.runtime.plugin_registry.build_ui() {
-            *root_element = new_root;
-            state.layout.cached_root_element = Arc::new(root_element.clone());
+            // `new_root` is the immutable full tree used for rendering; the
+            // mutable copy below is what virtualization/physics may rewrite.
+            *root_element = (*new_root).clone();
+            state.layout.cached_root_element = new_root;
             state.layout.layout_dirty = true;
             // The plugin emitted a fresh, fully materialized tree; any
             // scroll-culling window state is stale by definition.
@@ -411,21 +414,19 @@ fn publish_render_snapshot_if_needed(
     layout_tree: Arc<sniffer_core::layout::LayoutNode>,
     metrics: ScreenMetrics,
     scroll_offsets: std::collections::HashMap<u64, (f32, f32)>,
-    current_warmed_up: bool,
     frame_start: std::time::Instant,
     needs_state_update: bool,
 ) {
     if needs_state_update {
         let layout_end = std::time::Instant::now();
         state.pacing.render_state_version = state.pacing.render_state_version.wrapping_add(1);
-        *shared_render_state.write().unwrap() = Arc::new(SharedRenderState {
+        *write_or_recover(shared_render_state.as_ref()) = Arc::new(SharedRenderState {
             root_element: Arc::clone(&state.layout.cached_root_element),
             layout_tree,
             metrics,
             style_map: state.runtime.style_map.clone(),
             data_map: state.runtime.data_map.clone(),
             transition_manager: Arc::clone(&state.runtime.cached_transition_snapshot),
-            shaders_warmed_up: current_warmed_up,
             version: state.pacing.render_state_version,
             frame_start,
             layout_end,
@@ -499,7 +500,6 @@ pub fn update_and_render_state(
 
     let has_events = dispatch_events_and_actions(state, app);
 
-    let current_warmed_up = shared_render_state.read().unwrap().shaders_warmed_up;
     let needs_state_update = viewport.ui_changed
         || viewport.screen_changed
         || state.layout.layout_dirty
@@ -507,8 +507,7 @@ pub fn update_and_render_state(
         || is_animating
         || phys_res.kinetic_active
         || phys_res.physics_active
-        || has_events
-        || !current_warmed_up;
+        || has_events;
 
     publish_render_snapshot_if_needed(
         state,
@@ -516,7 +515,6 @@ pub fn update_and_render_state(
         layout_res.layout_tree,
         viewport.metrics,
         phys_res.scroll_offsets,
-        current_warmed_up,
         frame_start,
         needs_state_update,
     );

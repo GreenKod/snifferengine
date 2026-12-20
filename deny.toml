@@ -35,7 +35,6 @@ ignore = [
     # reliable on Android than tzdb-file based alternatives. Revisit when a
     # maintained local-time source works on all target platforms.
     "RUSTSEC-2026-0543",
-    "RUSTSEC-2026-0192", # ttf-parser is unmaintained (transitive dependency of winit/sctk-adwaita)
 ]
 
 [bans]

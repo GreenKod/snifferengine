@@ -42,7 +42,7 @@ toml="$WORKSPACE/rust-toolchain.toml"
 [ -f "$toml" ] || fail "rust-toolchain.toml not found at $toml — is the repository mounted at $WORKSPACE?"
 
 declared="$(sed -n 's/^channel = "\([^"]*\)"/\1/p' "$toml" | head -n1)"
-[ -n "$declared" ] || fail "no 'channel = \"…\"' line found in $toml — the expected format is: channel = \"1.98.0\""
+[ -n "$declared" ] || fail "no 'channel = \"…\"' line found in $toml — the expected format is: channel = \"1.100.1\""
 
 [ -f "$IMAGE_TOOLCHAIN_RECORD" ] || fail "image toolchain record missing ($IMAGE_TOOLCHAIN_RECORD) — rebuild the image (docker compose build)"
 recorded="$(tr -d '[:space:]' < "$IMAGE_TOOLCHAIN_RECORD")"

@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_core::math::Rect;
 use sniffer_render::draw::culling::is_aabb_visible;
 

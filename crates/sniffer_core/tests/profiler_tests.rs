@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_core::profiler::{FrameProfiler, count_elements};
 #[cfg(feature = "devkit")]
 use std::time::Duration;

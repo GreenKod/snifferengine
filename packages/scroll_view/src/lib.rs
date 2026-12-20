@@ -2,7 +2,8 @@
 //!
 //! Independent package crate providing momentum scrolling, boundary elasticity,
 //! snap-to-page physics, and overlay rendering.
-//! Implements [`WidgetPackage`] and exports C-ABI entry points for dynamic loading.
+//! Implements [`WidgetPackage`]. Widgets are statically linked under C ABI v1
+//! (ADR 002); dynamic widgets require a future ABI v2 render contract.
 
 pub mod constants;
 pub mod physics;
@@ -115,24 +116,4 @@ impl WidgetPackage for ScrollViewPackage {
             .map_err(|_| PackageError::Poisoned("ScrollViewPackage::state".into()))?;
         st.apply_descriptor(descriptor_json)
     }
-}
-
-/// C-ABI entry point for dynamic loading (`libloading` / dlopen).
-///
-/// # Safety
-/// The caller must ensure the returned pointer is wrapped in an `Arc<dyn WidgetPackage>`
-/// using [`Arc::from_raw`].
-#[unsafe(no_mangle)]
-pub extern "C" fn sniffer_widget_create() -> *mut Box<dyn WidgetPackage> {
-    let pkg: Box<dyn WidgetPackage> = Box::new(ScrollViewPackage::new());
-    Box::into_raw(Box::new(pkg))
-}
-
-/// Fallback C-ABI entry point matching `pkg_create_widget`.
-///
-/// # Safety
-/// Same as `sniffer_widget_create`.
-#[unsafe(no_mangle)]
-pub extern "C" fn pkg_create_widget() -> *mut Box<dyn WidgetPackage> {
-    sniffer_widget_create()
 }

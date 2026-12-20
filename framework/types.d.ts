@@ -110,7 +110,25 @@ interface ScrollViewOptions {
 interface SnifferUIFramework {
     start(renderFn: () => UIElement, initialState?: any): void;
     getState?(): any;
-    setState(patch: any): void;
+    /**
+     * Merges `patch` into the state and re-renders when a **top-level** value
+     * changes by primitive value or reference.
+     *
+     * Nested objects/arrays are compared by reference: mutating one in place
+     * (`state.items.push(x)`) does **not** trigger a render. Either replace the
+     * container (`setState({ items: [...state.items, x] })`), call
+     * `forceUpdate(true)` after the mutation, or opt into bounded structural
+     * comparison by passing `{ structural: true }`.
+     *
+     * Structural comparison hashes nested objects/arrays up to bounded depth
+     * and node limits (conservatively re-rendering if a limit is exceeded). It
+     * defaults to `false` so the shallow fast path stays untouched.
+     */
+    setState(patch: any, options?: { structural?: boolean }): void;
+    /**
+     * Forces a render even when the shallow state comparison sees no change.
+     * Use after mutating a nested object/array in place.
+     */
     forceUpdate(force?: boolean): void;
     matchId(idStr: string, targets: string | string[]): boolean;
     on(eventType: string, targetOrHandler: string | string[] | ((event: UIEventData) => boolean | void), handler?: (event: UIEventData) => boolean | void): void;

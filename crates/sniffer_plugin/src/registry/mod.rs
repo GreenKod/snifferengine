@@ -140,7 +140,7 @@ impl PluginRegistry {
     /// Ask registered plugins for a UI layout.
     /// Returns the first layout provided by any plugin.
     #[must_use]
-    pub fn build_ui(&self) -> Option<sniffer_core::types::Element> {
+    pub fn build_ui(&self) -> Option<std::sync::Arc<sniffer_core::types::Element>> {
         for plugin in &self.plugins {
             if let Some(ui) = plugin.build_ui() {
                 return Some(ui);
@@ -239,8 +239,7 @@ impl PluginRegistry {
         let broadcasts: Vec<(String, String)> = self
             .broadcast_queue
             .lock()
-            .map(|mut q| std::mem::take(&mut *q))
-            .unwrap_or_default();
+            .map_or_default(|mut q| std::mem::take(&mut *q));
 
         for (channel, payload_json) in broadcasts {
             for plugin in &self.plugins {

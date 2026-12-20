@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_platform_desktop::get_application_list;
 
 #[test]
@@ -52,4 +53,24 @@ fn test_desktop_app_state_layout_caching_and_dirty_tracking() {
 
     // Restore UI_VERSION to avoid side effects
     sniffer_core::types::UI_VERSION.store(prev_version, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[test]
+fn test_desktop_registers_static_builtin_service_and_widget() {
+    let app = sniffer_platform_desktop::app::AppState::new();
+    let reg = app.pkg_registry.read().expect("read desktop pkg_registry");
+
+    assert!(
+        reg.has_service("com.sniffer.perf"),
+        "desktop host must register built-in perf monitor service"
+    );
+    assert!(
+        reg.has_widgets() && reg.widget_count() >= 1,
+        "desktop host must statically register built-in scroll widget under ADR 002 Tier 1"
+    );
+
+    let reply = reg
+        .query_service("com.sniffer.perf", "getAllMetrics", "{}")
+        .expect("built-in perf monitor service must answer getAllMetrics");
+    assert!(reply.contains("\"ok\":true"), "unexpected reply: {reply}");
 }

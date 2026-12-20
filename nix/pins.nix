@@ -35,9 +35,9 @@ let
       branch = "nixos-26.05";
       description = "NixOS 26.05 stable channel branch";
       # pin:nixpkgs-rev
-      rev = "ab5c18fdedfc8f9bbc9d773f10a540790e2787a7";
+      rev = "048a61b1bf7f1d58f3103da0f7f4b2da8e5c261c";
       # pin:nixpkgs-sha256
-      sha256 = "0zbbcrl62rigv70w68k8r293zpvpq25izrzdidkz0qdagqvw59c8";
+      sha256 = "0llcxbr0pkl5q8xkg2j3cmyhrg025k89hr1ap2j3s1fwq589gzm6";
     };
 
     # rust-overlay — supplies the exact toolchain declared by
@@ -49,9 +49,9 @@ let
       branch = "master";
       description = "Rust toolchain overlay (pinned commit)";
       # pin:rust-overlay-rev
-      rev = "52db20539ec0ba063479d66092992d9efcf456ff";
+      rev = "61811966f23788444354669db4eaaa843e5a45fb";
       # pin:rust-overlay-sha256
-      sha256 = "10l9f3818z7nnpqdkh8b8gkrkggvazk78i4mmayk2209r21r43jn";
+      sha256 = "0m4hhkahqaqk3l3izrbw2gx8xqafdwlbvkqw0ycyxgi3c56fvv7c";
     };
   };
 in

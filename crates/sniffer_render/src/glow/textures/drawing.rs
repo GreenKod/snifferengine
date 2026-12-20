@@ -18,6 +18,10 @@ impl GlowRenderer {
         width: u32,
         height: u32,
     ) {
+        // Resolve aliases first so both IDs share one texture.
+        let resolved_id = self.image_aliases.resolve_owned(id);
+        let id = resolved_id.as_str();
+
         let new_size = (width * height * 4) as usize;
         let w_f32 = width as f32;
         let h_f32 = height as f32;
@@ -132,7 +136,30 @@ impl GlowRenderer {
         }
     }
 
+    /// Registers `alias` as another name for `canonical`.
+    ///
+    /// Any texture previously uploaded under the alias is dropped so the alias
+    /// never keeps a duplicate GPU allocation alive.
+    pub(crate) fn alias_image_impl(&mut self, alias: &str, canonical: &str) {
+        if alias.is_empty() || alias == canonical {
+            return;
+        }
+
+        if let Some(removed) = self.texture_cache.remove(alias) {
+            unsafe {
+                self.gl.delete_texture(removed.texture);
+            }
+            self.texture_cache.total_vram_bytes = self
+                .texture_cache
+                .total_vram_bytes
+                .saturating_sub(removed.size_bytes);
+        }
+
+        self.image_aliases.set(alias, canonical);
+    }
+
     pub(crate) fn has_image_impl(&self, id: &str) -> bool {
+        let id = self.image_aliases.resolve(id);
         self.icon_atlas.as_ref().is_some_and(|a| a.contains(id))
             || self.texture_cache.contains_key(id)
     }
@@ -350,6 +377,10 @@ impl GlowRenderer {
         radius: f32,
         object_fit: sniffer_core::style::ObjectFit,
     ) {
+        // Resolve aliases to the canonical atlas/texture entry.
+        let resolved_id = self.image_aliases.resolve_owned(id);
+        let id = resolved_id.as_str();
+
         let current_frame = self.texture_cache.current_frame;
 
         // --- Atlas fast-path: icon is already packed in the GPU atlas ---

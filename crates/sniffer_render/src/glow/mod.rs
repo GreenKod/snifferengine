@@ -1,3 +1,9 @@
+// GPU object creation and shader uniform lookup are renderer invariants: a
+// missing uniform or failed GL allocation means the frame cannot be drawn, so
+// panicking is the intended failure mode. Keep those panics local to the GL
+// layer and documented here.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use sniffer_core::math::Rect;
 use sniffer_core::render::ClipRegion;
 
@@ -42,6 +48,7 @@ pub struct GlowRenderer {
     pub(crate) image_batch: batching::ImageBatch,
     pub(crate) image_program: glow::Program,
     pub(crate) texture_cache: textures::LruTextureCache,
+    pub(crate) image_aliases: textures::aliases::ImageAliases,
     pub(crate) icon_atlas: Option<textures::IconAtlas>,
     pub(crate) global_alpha: f32,
     pub(crate) transform_stack: Vec<[f32; 9]>,
@@ -392,6 +399,7 @@ impl GlowRenderer {
                 image_batch: batching::ImageBatch::default(),
                 image_program,
                 texture_cache: textures::LruTextureCache::default(),
+                image_aliases: textures::aliases::ImageAliases::default(),
                 icon_atlas,
                 global_alpha: 1.0,
                 transform_stack: vec![default_matrix],

@@ -5,7 +5,8 @@ edition = "2024"
 license = "Apache-2.0"
 
 [features]
-default = []
+default = ["dynamic-packages"]
+dynamic-packages = ["sniffer_pkg/dynamic", "sniffer_platform_desktop/dynamic-packages"]
 devkit = [
     "sniffer_core/devkit",
     "sniffer_render/devkit",
@@ -18,8 +19,8 @@ devkit = [
 sniffer_core = { path = "../sniffer_core" }
 sniffer_render = { path = "../sniffer_render" }
 sniffer_plugin = { path = "../sniffer_plugin" }
-sniffer_pkg = { path = "../sniffer_pkg" }
-sniffer_platform_desktop = { path = "../sniffer_platform_desktop" }
+sniffer_pkg = { path = "../sniffer_pkg", default-features = false }
+sniffer_platform_desktop = { path = "../sniffer_platform_desktop", default-features = false }
 
 [target.'cfg(target_os = "android")'.dependencies]
 sniffer_platform_android = { path = "../sniffer_platform_android" }

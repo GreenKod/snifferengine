@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(not(target_os = "android"))]
 
 //! Regression tests for the debounced plugin UI cache writer.
@@ -81,7 +82,8 @@ fn register_bindings(cache_path: &Path, steps: &[String]) -> SharedUiTree {
             &permissions,
             granted,
             Some(cache_path.to_path_buf()),
-        );
+        )
+        .expect("register UI bindings");
         for step in steps {
             ctx.eval::<(), _>(step.as_str()).expect("script step");
         }
@@ -146,7 +148,7 @@ fn plugin_unload_flushes_the_pending_cache_write() {
 
     let deadline = Instant::now() + Duration::from_secs(2);
     while Instant::now() < deadline {
-        if let Some(Element::Container { .. }) = UiPlugin::build_ui(plugin.as_ref()).as_ref() {
+        if let Some(Element::Container { .. }) = UiPlugin::build_ui(plugin.as_ref()).as_deref() {
             break;
         }
         std::thread::sleep(Duration::from_millis(5));

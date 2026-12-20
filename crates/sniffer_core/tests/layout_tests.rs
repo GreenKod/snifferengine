@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use sniffer_core::layout::calculate_layout;
 use sniffer_core::math::Size;
 use sniffer_core::style::{Dimension, FlexDirection, Position, Style};

@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 use super::*;
 use sniffer_core::vault::DataVault;
 use sniffer_pkg::error::PackageError;

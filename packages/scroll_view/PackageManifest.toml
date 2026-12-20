@@ -8,9 +8,9 @@ authors = ["Sniffer Core Team <dev@sniffer.internal>"]
 license = "Apache-2.0"
 min_engine_version = "0.1.0"
 
-[entry]
-symbol = "sniffer_widget_create"
-library_name = "pkg_scroll"
+# Widgets are statically linked under C ABI v1 (ADR 002).
+# Dynamic widgets require a future ABI v2 render contract, so no `[entry]`
+# dynamic symbol is declared here.
 
 [widget]
 default_z_index = 0

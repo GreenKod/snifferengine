@@ -27,7 +27,7 @@ body:
     attributes:
       label: Version and Hardware Details
       description: SnifferEngine commit hash, Rust version, Android version, or OS details.
-      placeholder: "e.g., SnifferEngine commit 405ebfd, Rust 1.98.0, Ubuntu 24.04"
+      placeholder: "e.g., SnifferEngine commit 405ebfd, Rust 1.100.1, Ubuntu 24.04"
     validations:
       required: true
 

@@ -377,7 +377,7 @@ impl VirtualPageManager {
         // Strip newly off-window children into stubs, restore newly
         // on-window originals. Index arithmetic is identical for both
         // directions because the list length never changes.
-        for idx in 0..count {
+        for (idx, &size) in window.child_sizes.iter().enumerate().take(count) {
             let in_old = idx >= old_start && idx < old_end;
             let in_new = idx >= desired_start && idx < desired_end;
             if in_old == in_new {
@@ -391,7 +391,6 @@ impl VirtualPageManager {
                     *child = original;
                 }
             } else {
-                let size = window.child_sizes[idx];
                 let stub = Self::sized_stub(child, size, horizontal);
                 self.stripped_children
                     .insert((sv_id, idx), std::mem::replace(child, stub));

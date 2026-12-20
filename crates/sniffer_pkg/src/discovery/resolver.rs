@@ -107,10 +107,17 @@ pub fn resolve_dependencies(
         )));
     }
 
-    let sorted_manifests = sorted_ids
-        .into_iter()
-        .map(|id| (*by_id.get(id).unwrap()).clone())
-        .collect();
+    let sorted_manifests =
+        sorted_ids
+            .into_iter()
+            .map(|id| {
+                by_id.get(id).map(|manifest| (*manifest).clone()).ok_or_else(|| {
+                PackageError::DependencyResolutionFailed(format!(
+                    "internal error: resolved package '{id}' is missing from the manifest map"
+                ))
+            })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
 
     Ok(sorted_manifests)
 }

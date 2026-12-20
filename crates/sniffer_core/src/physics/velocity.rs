@@ -100,7 +100,9 @@ impl FlingVelocityTracker {
             return (0.0, 0.0);
         }
 
-        let last_sample = self.samples.last().unwrap();
+        let Some(last_sample) = self.samples.last() else {
+            return (0.0, 0.0);
+        };
         // If the pointer remained stationary prior to lift-off, no momentum is imparted.
         if let Some(idle_time) = now.checked_duration_since(last_sample.timestamp) {
             if idle_time > self.config.stationary_threshold {

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 /// Copies a `.so` file into the app's internal packages directory and sets
 /// the permissions required for `dlopen` on Android (`chmod 0555`).
 ///
-/// **Call this function before [`crate::registry::PackageRegistry::load_dynamic`].**
+/// **Call this before passing the returned path to the C ABI v1 loader.**
 ///
 /// # Errors
 ///

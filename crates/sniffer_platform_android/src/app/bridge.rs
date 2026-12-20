@@ -2,17 +2,8 @@ use sniffer_core::ScreenMetrics;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-#[derive(Debug)]
-pub enum RenderMessage {
-    InitWindow(usize, f32, f32),
-    WindowResized(usize, f32, f32),
-    TerminateWindow(Option<crossbeam_channel::Sender<()>>),
-    LowMemory,
-    Destroy,
-    RequestRedraw,
-}
+pub use crate::render_messages::RenderMessage;
 
-#[derive(Clone)]
 pub struct SharedRenderState {
     pub root_element: Arc<sniffer_core::types::Element>,
     pub layout_tree: Arc<sniffer_core::layout::LayoutNode>,
@@ -20,7 +11,6 @@ pub struct SharedRenderState {
     pub style_map: sniffer_core::ui::style_map::StyleMap,
     pub data_map: sniffer_core::ui::data_map::DataMap,
     pub transition_manager: Arc<sniffer_core::anim::TransitionManager>,
-    pub shaders_warmed_up: bool,
     pub version: u64,
     pub frame_start: std::time::Instant,
     pub layout_end: std::time::Instant,

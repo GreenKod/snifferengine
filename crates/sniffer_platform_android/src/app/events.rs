@@ -41,11 +41,8 @@ pub fn poll_and_handle_events(
                 state.mark_interaction();
                 let (width, height) = if let Some(window) = app.native_window() {
                     let ptr = window.ptr().as_ptr() as usize;
-                    let w =
-                        f32::from(u16::try_from(window.width()).expect("window width fits in u16"));
-                    let h = f32::from(
-                        u16::try_from(window.height()).expect("window height fits in u16"),
-                    );
+                    let w = f32::from(u16::try_from(window.width()).unwrap_or(u16::MAX));
+                    let h = f32::from(u16::try_from(window.height()).unwrap_or(u16::MAX));
                     let _ = render_tx.send(RenderMessage::WindowResized(ptr, w, h));
                     (w, h)
                 } else {

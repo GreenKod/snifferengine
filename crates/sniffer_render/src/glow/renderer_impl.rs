@@ -233,6 +233,10 @@ impl Renderer for GlowRenderer {
         self.has_image_impl(id)
     }
 
+    fn alias_image(&mut self, alias: &str, canonical: &str) {
+        self.alias_image_impl(alias, canonical);
+    }
+
     fn load_wallpaper(&mut self, rgba_pixels: &[u8], width: u32, height: u32) {
         self.load_wallpaper_impl(rgba_pixels, width, height);
         // Pre-blur the wallpaper for Android's frosted-glass backdrop so

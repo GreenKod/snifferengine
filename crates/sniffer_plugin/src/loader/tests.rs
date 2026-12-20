@@ -33,24 +33,61 @@ fn test_load_all_plugins_from_disk() {
     loader.register_all(&mut registry, &queue);
 }
 
-#[test]
-fn test_eval_framework_file_in_quickjs() {
-    let rt = rquickjs::Runtime::new().unwrap();
-    let ctx = rquickjs::Context::full(&rt).unwrap();
+/// Framework sources in bundle order; the generated bundle is evaluated too.
+const FRAMEWORK_SOURCES: &[&str] = &["core.js", "channels.js", "style.js", "dsl.js", "system.js"];
+const FRAMEWORK_BUNDLE: &str = "sniffer_ui.js";
 
-    let path =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../framework/sniffer_ui.js");
-    if let Ok(code) = std::fs::read_to_string(&path) {
-        ctx.with(|c| {
-            let res = c.eval::<rquickjs::Value, _>(code.as_bytes());
-            if let Err(e) = res {
-                let caught = c.catch();
-                let exc = caught.as_exception();
-                let msg = exc.as_ref().and_then(|x| x.message()).unwrap_or_default();
-                let stack = exc.as_ref().and_then(|x| x.stack()).unwrap_or_default();
-                panic!("File {path:?} failed: {msg}\n{stack}\n{e}");
-            }
-        });
+fn framework_path(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../framework")
+        .join(name)
+}
+
+/// Evaluates one framework file in `ctx`, panicking with the QuickJS message
+/// and stack if it throws. Panics happen outside `ctx.with` so no Rust panic
+/// unwinds through the QuickJS C boundary.
+fn eval_framework_source(ctx: &rquickjs::Context, name: &str) {
+    let path = framework_path(name);
+    let code = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("failed to read {}: {e}", path.display()));
+
+    let error = ctx.with(|c| match c.eval::<rquickjs::Value, _>(code.as_bytes()) {
+        Ok(_) => None,
+        Err(e) => {
+            let caught = c.catch();
+            let exc = caught.as_exception();
+            let msg = exc.as_ref().and_then(|x| x.message()).unwrap_or_default();
+            let stack = exc.as_ref().and_then(|x| x.stack()).unwrap_or_default();
+            Some(format!("{msg}\n{stack}\n{e}"))
+        }
+    });
+
+    if let Some(error) = error {
+        panic!("File {} failed: {error}", path.display());
+    }
+}
+
+#[test]
+fn test_eval_each_framework_file_in_a_fresh_quickjs_context() {
+    let files = FRAMEWORK_SOURCES
+        .iter()
+        .copied()
+        .chain(std::iter::once(FRAMEWORK_BUNDLE));
+
+    for name in files {
+        let rt = rquickjs::Runtime::new().expect("create QuickJS runtime");
+        let ctx = rquickjs::Context::full(&rt).expect("create QuickJS context");
+        eval_framework_source(&ctx, name);
+    }
+}
+
+#[test]
+fn test_eval_framework_sources_in_bundle_order() {
+    let rt = rquickjs::Runtime::new().expect("create QuickJS runtime");
+    let ctx = rquickjs::Context::full(&rt).expect("create QuickJS context");
+
+    for &name in FRAMEWORK_SOURCES {
+        eval_framework_source(&ctx, name);
     }
 }
 
