@@ -7,8 +7,124 @@ const SnifferUI = (function () {
     let _state = {};
     let _lastState = null;
     let _lastJson = null;
+    let _lastStructuralHash = null;
     let _eventHandlers = {};
     let _dismissHandlers = {};
+
+    const STRUCTURAL_MAX_DEPTH = 8;
+    const STRUCTURAL_MAX_NODES = 1024;
+
+    function _structuralHash(root) {
+        let h1 = 0x811c9dc5;
+        let h2 = 0x9e3779b9;
+        let visited = 0;
+        const stack = [];
+
+        function mixByte(b) {
+            h1 ^= b & 0xff;
+            h1 = Math.imul(h1, 0x01000193);
+            h2 ^= (b + 0x9e) & 0xff;
+            h2 = Math.imul(h2, 0x85ebca6b);
+        }
+
+        function mixStr(str) {
+            for (let i = 0; i < str.length; i++) {
+                const c = str.charCodeAt(i);
+                mixByte(c);
+                if (c > 0xff) mixByte(c >>> 8);
+            }
+        }
+
+        function hashValue(val, depth) {
+            visited += 1;
+            if (visited > STRUCTURAL_MAX_NODES) return false;
+
+            if (val === null) {
+                mixStr("N;");
+                return true;
+            }
+            const t = typeof val;
+            if (t === "undefined") {
+                mixStr("U;");
+                return true;
+            }
+            if (t === "boolean") {
+                mixStr(val ? "B1;" : "B0;");
+                return true;
+            }
+            if (t === "number") {
+                if (Object.is(val, -0)) {
+                    mixStr("D:-0;");
+                } else {
+                    mixStr("D:" + String(val) + ";");
+                }
+                return true;
+            }
+            if (t === "string") {
+                mixStr("S" + val.length + ":" + val + ";");
+                return true;
+            }
+            if (t === "bigint") {
+                mixStr("I:" + String(val) + ";");
+                return true;
+            }
+            if (t === "symbol") {
+                mixStr("Y:" + String(val) + ";");
+                return true;
+            }
+            if (t === "function") {
+                mixStr("F;");
+                return true;
+            }
+
+            if (depth >= STRUCTURAL_MAX_DEPTH) return false;
+
+            const cycleIdx = stack.indexOf(val);
+            if (cycleIdx !== -1) {
+                mixStr("C:" + cycleIdx + ";");
+                return true;
+            }
+
+            if (val instanceof Date) {
+                mixStr("T:" + String(val.getTime()) + ";");
+                return true;
+            }
+
+            stack.push(val);
+            try {
+                if (Array.isArray(val)) {
+                    mixStr("A[" + val.length + ":");
+                    for (let i = 0; i < val.length; i++) {
+                        if (!hashValue(val[i], depth + 1)) return false;
+                    }
+                    mixStr("];");
+                    return true;
+                }
+
+                const keys = Object.keys(val).sort();
+                mixStr("O{");
+                for (let i = 0; i < keys.length; i++) {
+                    const key = keys[i];
+                    let prop;
+                    try {
+                        prop = val[key];
+                    } catch (e) {
+                        continue;
+                    }
+                    if (typeof prop === "function") continue;
+                    mixStr(key.length + ":" + key + "=");
+                    if (!hashValue(prop, depth + 1)) return false;
+                }
+                mixStr("};");
+                return true;
+            } finally {
+                stack.pop();
+            }
+        }
+
+        if (!hashValue(root, 0)) return null;
+        return (h1 >>> 0).toString(16) + ":" + (h2 >>> 0).toString(16);
+    }
 
     function _snapshotState(state) {
         if (!state || typeof state !== "object") return {};
@@ -27,7 +143,8 @@ const SnifferUI = (function () {
     // Top-level-only comparison: nested objects and arrays are compared by
     // reference. Mutating one in place keeps the same reference and therefore
     // does NOT trigger a render; call `SnifferUI.forceUpdate(true)` after such
-    // a mutation (or replace the container value).
+    // a mutation, replace the container value, or opt into bounded structural
+    // comparison with `SnifferUI.setState(patch, { structural: true })`.
     function _shallowEqual(stateA, stateB) {
         if (stateA === stateB) return true;
         if (!stateA || !stateB || typeof stateA !== "object" || typeof stateB !== "object") {
@@ -45,20 +162,39 @@ const SnifferUI = (function () {
         return true;
     }
 
-    function _commit(force) {
+    function _commit(force, structural) {
         if (!_renderFn) return;
 
         const currentSnapshot = _snapshotState(_state);
-        const isSameState = !force && _lastState !== null && _shallowEqual(currentSnapshot, _lastState);
-        if (isSameState) {
-            return;
+        let currentStructuralHash = null;
+        let hasComputedStructuralHash = false;
+
+        if (!force && _lastState !== null) {
+            if (structural) {
+                currentStructuralHash = _structuralHash(currentSnapshot);
+                hasComputedStructuralHash = true;
+                if (
+                    currentStructuralHash !== null &&
+                    _lastStructuralHash !== null &&
+                    currentStructuralHash === _lastStructuralHash
+                ) {
+                    return;
+                }
+            } else if (_shallowEqual(currentSnapshot, _lastState)) {
+                return;
+            }
         }
 
         const ui = _renderFn(_state);
 
+        if (structural && !hasComputedStructuralHash) {
+            currentStructuralHash = _structuralHash(currentSnapshot);
+        }
+
         if (typeof host_set_ui_fast === "function") {
             _lastState = currentSnapshot;
             _lastJson = null;
+            _lastStructuralHash = structural ? currentStructuralHash : null;
             host_set_ui_fast(ui);
             return;
         }
@@ -67,11 +203,13 @@ const SnifferUI = (function () {
 
         if (!force && json === _lastJson) {
             _lastState = currentSnapshot;
+            _lastStructuralHash = structural ? currentStructuralHash : null;
             return;
         }
 
         _lastState = currentSnapshot;
         _lastJson = json;
+        _lastStructuralHash = structural ? currentStructuralHash : null;
         host_set_ui(json);
     }
 
@@ -92,22 +230,24 @@ const SnifferUI = (function () {
             _state     = initialState !== undefined && initialState !== null ? initialState : {};
             _lastState = null;
             _lastJson  = null;
-            _commit(true);
+            _lastStructuralHash = null;
+            _commit(true, true);
         },
 
         getState() {
             return _state;
         },
 
-        setState(patch) {
+        setState(patch, options) {
             if (patch && typeof patch === "object") {
                 Object.assign(_state, patch);
             }
-            _commit(false);
+            const structural = Boolean(options && options.structural === true);
+            _commit(false, structural);
         },
 
         forceUpdate(force) {
-            _commit(force === true);
+            _commit(force === true, false);
         },
 
         matchId(idStr, targets) {
@@ -172,7 +312,7 @@ const SnifferUI = (function () {
             }
 
             if (e.type === "WindowResized") {
-                _commit(true);
+                _commit(true, false);
                 return true;
             }
 

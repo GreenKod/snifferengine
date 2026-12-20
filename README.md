@@ -142,9 +142,10 @@ SnifferUI.onDismiss("close_sheet", () => {
 > **State updates are shallow.** `SnifferUI.setState` re-renders when a
 > top-level value changes by primitive value or reference. Mutating a nested
 > object/array in place (`SnifferUI.getState().items.push(x)`) is intentionally
-> not detected for performance; replace the container
-> (`setState({ items: [...] })`) or call `SnifferUI.forceUpdate(true)` after the
-> mutation.
+> not detected by default for performance; replace the container
+> (`setState({ items: [...] })`), call `SnifferUI.forceUpdate(true)` after the
+> mutation, or opt into bounded structural comparison with
+> `SnifferUI.setState(patch, { structural: true })`.
 
 ---
 

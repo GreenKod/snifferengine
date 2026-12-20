@@ -116,10 +116,15 @@ interface SnifferUIFramework {
      *
      * Nested objects/arrays are compared by reference: mutating one in place
      * (`state.items.push(x)`) does **not** trigger a render. Either replace the
-     * container (`setState({ items: [...state.items, x] })`) or call
-     * `forceUpdate(true)` after the mutation.
+     * container (`setState({ items: [...state.items, x] })`), call
+     * `forceUpdate(true)` after the mutation, or opt into bounded structural
+     * comparison by passing `{ structural: true }`.
+     *
+     * Structural comparison hashes nested objects/arrays up to bounded depth
+     * and node limits (conservatively re-rendering if a limit is exceeded). It
+     * defaults to `false` so the shallow fast path stays untouched.
      */
-    setState(patch: any): void;
+    setState(patch: any, options?: { structural?: boolean }): void;
     /**
      * Forces a render even when the shallow state comparison sees no change.
      * Use after mutating a nested object/array in place.
