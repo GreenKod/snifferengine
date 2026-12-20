@@ -60,7 +60,7 @@ impl PluginLoader {
             }
 
             let manifest_path = format!("{plugin_folder}/manifest.json");
-            if let Ok(manifest_cstr) = std::ffi::CString::new(manifest_path.clone()) {
+            if let Ok(manifest_cstr) = std::ffi::CString::new(manifest_path) {
                 if let Some(mut asset) = asset_manager.open(manifest_cstr.as_c_str()) {
                     let mut manifest_str = String::new();
                     if asset.read_to_string(&mut manifest_str).is_ok() {
