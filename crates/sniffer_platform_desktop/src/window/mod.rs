@@ -1,8 +1,3 @@
-// Desktop window and GL context creation is a startup invariant: if the
-// platform cannot provide a window, a GL config, or a function pointer, the
-// host cannot start. Panicking here is the intended failure mode.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use glutin::config::ConfigTemplateBuilder;
 use glutin::context::{
     ContextApi, ContextAttributesBuilder, NotCurrentGlContext, PossiblyCurrentContext,
@@ -53,17 +48,22 @@ impl DesktopWindow {
         let template = ConfigTemplateBuilder::new().with_alpha_size(8);
         let display_builder = DisplayBuilder::new().with_window_attributes(Some(window_attributes));
 
-        let (window, gl_config) =
-            display_builder.build(&event_loop, template, |mut configs| configs.next().unwrap())?;
+        #[allow(clippy::expect_used)]
+        let (window, gl_config) = display_builder.build(&event_loop, template, |mut configs| {
+            configs
+                .next()
+                .expect("glutin provides at least one matching GL config")
+        })?;
 
         let window = window.ok_or("failed to create window")?;
         let gl_display = gl_config.display();
 
         let size = window.inner_size();
+        let raw_window_handle = window.window_handle()?.as_raw();
         let surface_attributes = SurfaceAttributesBuilder::<WindowSurface>::new().build(
-            window.window_handle().unwrap().as_raw(),
-            NonZeroU32::new(size.width).unwrap(),
-            NonZeroU32::new(size.height).unwrap(),
+            raw_window_handle,
+            NonZeroU32::new(size.width.max(1)).unwrap_or(NonZeroU32::MIN),
+            NonZeroU32::new(size.height.max(1)).unwrap_or(NonZeroU32::MIN),
         );
         // SAFETY: `window` is alive and `surface_attributes` holds its valid
         // raw window handle matching `gl_config`.
@@ -74,7 +74,7 @@ impl DesktopWindow {
             .with_context_api(ContextApi::OpenGl(Some(glutin::context::Version::new(
                 3, 3,
             ))))
-            .build(Some(window.window_handle().unwrap().as_raw()));
+            .build(Some(raw_window_handle));
         // SAFETY: `gl_display`, `gl_config`, and `context_attributes` are valid
         // and the context is made current immediately on this thread.
         let gl_context = unsafe { gl_display.create_context(&gl_config, &context_attributes)? };
@@ -84,8 +84,8 @@ impl DesktopWindow {
         // resolves OpenGL entry points from the active display.
         let gl = unsafe {
             glow::Context::from_loader_function(|s| {
-                let c_string = std::ffi::CString::new(s).unwrap();
-                gl_display.get_proc_address(&c_string).cast()
+                std::ffi::CString::new(s)
+                    .map_or(std::ptr::null(), |c| gl_display.get_proc_address(&c).cast())
             })
         };
 
