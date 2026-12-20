@@ -182,6 +182,10 @@ declare function onBroadcast<TData = any>(
 declare function requestPermissions(permissions: string[]): string[];
 declare function hasPermission(permission: string): boolean;
 declare function getApplicationList(): AppInfo[];
+declare function launchApp(packageName: string): void;
+declare function requestDefaultLauncher(): void;
+declare function focusInput(id: string): void;
+declare function blurInput(): void;
 declare function getLocalTime(): { time: string; date: string; hours: number; minutes: number; seconds: number; timestamp: number };
 
 /** Default settings loaded from manifest.json ("defaultSettings" key) */
@@ -274,6 +278,7 @@ declare function Container(id?: string | null, style?: Style, children?: UIEleme
 declare function Label(id?: string | null, text?: string, style?: Style): UIElement;
 declare function TextInput(id?: string | null, value?: string, placeholder?: string, style?: Style): UIElement;
 declare function Image(id?: string | null, src?: string, style?: Style): UIElement;
+declare function ScrollView(opts: ScrollViewOptions): UIElement;
 declare function ScrollView(id?: string | null, style?: Style, children?: UIElement[]): UIElement;
 declare function Checkbox(id?: string | null, checked?: boolean, label?: string, style?: Style): UIElement;
 declare function Slider(id?: string | null, value?: number, min?: number, max?: number, style?: Style): UIElement;
@@ -298,7 +303,7 @@ declare var onRequestSharedView: (invitation: { invitationId: string; slotName: 
 declare function subscribeChannel(channelName: string, callback: (data: any) => void): void;
 declare function unsubscribeChannel(channelName: string): void;
 
-export interface SystemThemeData {
+interface SystemThemeData {
     is_dark: boolean;
     mode: "dark" | "light";
     accent_color: string;
