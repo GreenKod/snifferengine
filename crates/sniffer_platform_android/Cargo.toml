@@ -10,20 +10,19 @@ devkit = ["sniffer_core/devkit", "sniffer_plugin/devkit"]
 
 [dependencies]
 sniffer_core = { path = "../sniffer_core" }
+
+serde_json = "1.0"
+crossbeam-channel = "0.5"
+obfstr = "0.4"
+image = { version = "0.25.1", default-features = false, features = ["png", "jpeg"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
 sniffer_render = { path = "../sniffer_render" }
 sniffer_plugin = { path = "../sniffer_plugin" }
 sniffer_pkg = { path = "../sniffer_pkg" }
 pkg_perfmon = { path = "../../packages/perf_monitor" }
 pkg_scroll  = { path = "../../packages/scroll_view" }
-
 glow = "0.18.0"
-serde_json = "1.0"
-crossbeam-channel = "0.5"
-obfstr = "0.4"
-log = "0.4"
-image = { version = "0.25.1", default-features = false, features = ["png", "jpeg"] }
-
-[target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "0.6.1", features = ["native-activity"] }
 jni = { version = "0.22.4" }
 log = "0.4"

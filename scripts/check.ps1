@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # SnifferEngine Local CI Pre-flight Quality Verification Script (PowerShell)
 # ==============================================================================
 # Run this script before pushing to guarantee that CI will pass on all platforms.
@@ -76,7 +76,11 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "framework/sniffer_ui.js is out of date; run node scripts/build_framework.mjs"
         }
-        Write-Host "[OK] Framework JavaScript syntax and bundle are clean." -ForegroundColor Green
+        node scripts/check_framework_types.mjs
+        if ($LASTEXITCODE -ne 0) {
+            throw "framework/types.d.ts is out of sync with framework/*.js exports"
+        }
+        Write-Host "[OK] Framework JavaScript syntax, bundle and types.d.ts are clean." -ForegroundColor Green
     }
 
     # 4. Workspace Cargo Check

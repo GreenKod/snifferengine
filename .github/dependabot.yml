@@ -18,6 +18,10 @@ updates:
       prefix-development: "chore(deps-dev)"
       include: "scope"
     groups:
+      rquickjs-ecosystem:
+        patterns:
+          - "rquickjs"
+          - "rquickjs-*"
       rust-dependencies:
         patterns:
           - "*"

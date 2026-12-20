@@ -84,14 +84,23 @@ impl GlowRenderer {
                 }
             }
 
-            let tex = self.gl.create_texture().unwrap();
+            let (Ok(w_i32), Ok(h_i32)) = (i32::try_from(width), i32::try_from(height)) else {
+                crate::dev_err!(
+                    "Texture dimensions ({width}x{height}) exceed i32 range for '{id}'"
+                );
+                return;
+            };
+            let Ok(tex) = self.gl.create_texture() else {
+                crate::dev_err!("GPU OOM: failed to allocate texture for '{id}'");
+                return;
+            };
             self.gl.bind_texture(glow::TEXTURE_2D, Some(tex));
             self.gl.tex_image_2d(
                 glow::TEXTURE_2D,
                 0,
-                i32::try_from(glow::RGBA).expect("RGBA fits in i32"),
-                i32::try_from(width).expect("width fits in i32"),
-                i32::try_from(height).expect("height fits in i32"),
+                glow::RGBA.cast_signed(),
+                w_i32,
+                h_i32,
                 0,
                 glow::RGBA,
                 glow::UNSIGNED_BYTE,
@@ -102,29 +111,29 @@ impl GlowRenderer {
                 self.gl.tex_parameter_i32(
                     glow::TEXTURE_2D,
                     glow::TEXTURE_MIN_FILTER,
-                    i32::try_from(glow::LINEAR_MIPMAP_LINEAR).unwrap(),
+                    glow::LINEAR_MIPMAP_LINEAR.cast_signed(),
                 );
             } else {
                 self.gl.tex_parameter_i32(
                     glow::TEXTURE_2D,
                     glow::TEXTURE_MIN_FILTER,
-                    i32::try_from(glow::LINEAR).unwrap(),
+                    glow::LINEAR.cast_signed(),
                 );
             }
             self.gl.tex_parameter_i32(
                 glow::TEXTURE_2D,
                 glow::TEXTURE_MAG_FILTER,
-                i32::try_from(glow::LINEAR).unwrap(),
+                glow::LINEAR.cast_signed(),
             );
             self.gl.tex_parameter_i32(
                 glow::TEXTURE_2D,
                 glow::TEXTURE_WRAP_S,
-                i32::try_from(glow::CLAMP_TO_EDGE).unwrap(),
+                glow::CLAMP_TO_EDGE.cast_signed(),
             );
             self.gl.tex_parameter_i32(
                 glow::TEXTURE_2D,
                 glow::TEXTURE_WRAP_T,
-                i32::try_from(glow::CLAMP_TO_EDGE).unwrap(),
+                glow::CLAMP_TO_EDGE.cast_signed(),
             );
 
             self.texture_cache.total_vram_bytes += new_size;

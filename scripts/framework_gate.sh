@@ -5,7 +5,8 @@
 # One command that proves the framework is consistent:
 #   1. every framework module parses (node --check),
 #   2. the generator is deterministic (two runs are byte-identical),
-#   3. the committed bundle matches the generator output (no drift).
+#   3. the committed bundle matches the generator output (no drift),
+#   4. framework/types.d.ts matches the exported JS API surface.
 # ==============================================================================
 set -euo pipefail
 
@@ -36,4 +37,6 @@ if ! cmp -s "$tmp_dir/run1.js" framework/sniffer_ui.js; then
     exit 1
 fi
 
-echo "Framework gate passed: syntax, idempotence and bundle drift are clean."
+node scripts/check_framework_types.mjs
+
+echo "Framework gate passed: syntax, idempotence, bundle drift and types.d.ts are clean."
