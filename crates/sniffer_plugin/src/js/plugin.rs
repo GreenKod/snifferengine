@@ -47,7 +47,13 @@ pub struct JsPlugin {
 }
 
 #[allow(clippy::non_send_fields_in_send_ty)]
+// SAFETY: QuickJS runs exclusively on the dedicated worker thread owned by
+// `JsPlugin`; callers only hold a thread-safe `Sender` and `Arc`-wrapped
+// `Mutex`/`AtomicBool` handles.
 unsafe impl Send for JsPlugin {}
+// SAFETY: All shared fields are `Sync` (`Mutex`, `AtomicBool`); `msg_tx` is only
+// sent messages via `&self` after synchronization in `UiPlugin` (or `Sender`
+// clone), never exposing the QuickJS runtime across threads.
 unsafe impl Sync for JsPlugin {}
 
 pub struct JsPluginConfig {

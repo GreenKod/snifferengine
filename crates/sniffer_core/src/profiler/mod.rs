@@ -811,6 +811,8 @@ pub fn render_devkit_debug_overlays(
             }
             let check_prop = |prop_name: &[u8]| -> Option<bool> {
                 let mut buf = [0u8; 92];
+                // SAFETY: `prop_name` is a NUL-terminated property key and `buf` is
+                // `PROP_VALUE_MAX` (92) writable bytes as required by `__system_property_get`.
                 let len = unsafe {
                     __system_property_get(prop_name.as_ptr().cast(), buf.as_mut_ptr().cast())
                 };

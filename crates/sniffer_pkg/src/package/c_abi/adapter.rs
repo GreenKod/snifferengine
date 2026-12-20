@@ -40,7 +40,12 @@ pub struct CApiPackageAdapter {
     meta: PackageMeta,
 }
 
+// SAFETY: The ADR 001 C ABI v1 contract requires guest packages to be safe to
+// hold and invoke behind `Arc<dyn LauncherPackage>` across host threads; the
+// host also ensures `destroy` only runs in `Drop` with exclusive `&mut self`.
 unsafe impl Send for CApiPackageAdapter {}
+// SAFETY: Shared calls (`on_update`, `on_memory_trim`, `query_service`) only
+// forward read-only references and thread-safe guest handles per ADR 001.
 unsafe impl Sync for CApiPackageAdapter {}
 
 impl CApiPackageAdapter {
@@ -70,6 +75,8 @@ impl CApiPackageAdapter {
             ));
         }
 
+        // SAFETY: `descriptor.header` passed compatibility validation; the guest
+        // keeps `package_id` bytes valid for the lifetime of the loaded library.
         let pkg_id = unsafe { descriptor.header.package_id.as_str() }
             .ok_or_else(|| PackageError::DynLoad("Invalid UTF-8 in package_id".to_string()))?;
 
@@ -102,6 +109,8 @@ impl CApiPackageAdapter {
 impl Drop for CApiPackageAdapter {
     fn drop(&mut self) {
         if !self.descriptor.instance.is_null() {
+            // SAFETY: `instance` is non-null and owned exclusively by this adapter;
+            // nulling it out afterward prevents double destruction.
             unsafe {
                 (self.descriptor.vtable.destroy)(self.descriptor.instance);
             }
@@ -116,6 +125,8 @@ impl LauncherPackage for CApiPackageAdapter {
     }
 
     fn on_init(&mut self, _vault: Arc<DataVault>) -> Result<(), PackageError> {
+        // SAFETY: Header and non-null `instance` were validated in `new`; `&mut self`
+        // ensures exclusive access during initialization.
         let code = unsafe { (self.descriptor.vtable.init)(self.descriptor.instance) };
         if code == 0 {
             Ok(())
@@ -127,6 +138,8 @@ impl LauncherPackage for CApiPackageAdapter {
     }
 
     fn on_update(&self, _vault: &DataVault, dt_secs: f32) {
+        // SAFETY: `instance` remains valid until `Drop` (which holds `&mut self`)
+        // and the guest library remains loaded via `DynamicHandle`.
         unsafe {
             (self.descriptor.vtable.update)(self.descriptor.instance, dt_secs);
         }
@@ -138,6 +151,8 @@ impl LauncherPackage for CApiPackageAdapter {
             MemoryTrimLevel::Critical => 1,
             MemoryTrimLevel::Emergency => 2,
         };
+        // SAFETY: `instance` remains valid until `Drop` and `lvl_u32` is in `0..=2`
+        // per the ADR 001 v1 contract.
         unsafe {
             (self.descriptor.vtable.trim_memory)(self.descriptor.instance, lvl_u32);
         }
@@ -151,6 +166,9 @@ impl LauncherPackage for CApiPackageAdapter {
         let mut buf = vec![0u8; 8192];
         let mut out_len = 0usize;
 
+        // SAFETY: `method_slice` and `payload_slice` borrow live UTF-8 strings for
+        // the duration of the call; `buf` provides `buf.len()` writable bytes and
+        // `out_len` is a valid aligned local pointer.
         let code = unsafe {
             (self.descriptor.vtable.method_call)(
                 self.descriptor.instance,

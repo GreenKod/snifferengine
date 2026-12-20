@@ -41,6 +41,11 @@ impl ImageAliases {
     pub(crate) fn remove(&mut self, alias: &str) -> Option<String> {
         self.map.remove(alias)
     }
+
+    /// Removes all registered aliases.
+    pub(crate) fn clear(&mut self) {
+        self.map.clear();
+    }
 }
 
 #[cfg(test)]
@@ -70,5 +75,15 @@ mod tests {
         assert_eq!(aliases.set("a", "b"), None);
         assert_eq!(aliases.set("a", "c"), Some("b".to_string()));
         assert_eq!(aliases.resolve_owned("a"), "c");
+    }
+
+    #[test]
+    fn clear_removes_all_aliases() {
+        let mut aliases = ImageAliases::default();
+        aliases.set("a", "b");
+        aliases.set("c", "d");
+        aliases.clear();
+        assert_eq!(aliases.resolve("a"), "a");
+        assert_eq!(aliases.resolve("c"), "c");
     }
 }

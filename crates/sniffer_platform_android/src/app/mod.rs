@@ -36,6 +36,8 @@ impl sniffer_render::draw::image_schemes::ImageProtocolHandler for AppIconScheme
 
 #[allow(clippy::pedantic, clippy::too_many_lines)]
 pub fn android_main(app: AndroidApp) {
+    // SAFETY: Called at the very start of `android_main` before spawning any
+    // worker threads, so no concurrent environment reads can race.
     unsafe {
         std::env::set_var("RUST_BACKTRACE", "full");
     }

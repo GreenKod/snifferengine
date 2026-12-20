@@ -7,6 +7,7 @@ use glow::HasContext;
 pub(crate) unsafe fn create_bitmap_font_atlas(
     gl: &glow::Context,
 ) -> Result<(glow::Texture, Option<FontAtlas>, i32, i32), String> {
+    // SAFETY: Caller guarantees `gl` has a current OpenGL context on this thread.
     unsafe {
         let mut font_pixels = vec![0u8; 96 * FONT_WIDTH * FONT_HEIGHT];
         for c in 0..96 {
@@ -78,6 +79,11 @@ pub(crate) fn draw_text_impl(
 
     if let Some(mut atlas) = renderer.font_atlas.take() {
         atlas.ensure_glyphs(&renderer.gl, text);
+        // Sync cached handle and dimensions in case dynamic atlas growth
+        // replaced the backing GL texture.
+        renderer.font_texture = atlas.texture;
+        renderer.atlas_width = atlas.atlas_width;
+        renderer.atlas_height = atlas.atlas_height;
         renderer.font_atlas = Some(atlas);
     }
 
@@ -291,6 +297,8 @@ impl GlowRenderer {
             return;
         }
 
+        // SAFETY: `self.gl` is current on the renderer thread; `text_program`,
+        // `text_instance_vao`, and `self.font_texture` remain valid until teardown.
         unsafe {
             self.gl.use_program(Some(self.text_program));
             self.ensure_text_instance_vao();

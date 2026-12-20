@@ -41,6 +41,8 @@ cargo = { level = "deny", priority = -1 }
 # `clippy.toml` (`allow-unwrap-in-tests` / `allow-expect-in-tests`).
 unwrap_used = "warn"
 expect_used = "warn"
+# Every `unsafe` block and `pub unsafe fn` must document its invariants.
+undocumented_unsafe_blocks = "deny"
 
 multiple_crate_versions = "allow"
 cargo_common_metadata = "allow"
@@ -66,7 +68,6 @@ if_not_else = "allow"
 single_match_else = "allow"
 collapsible_if = "allow"
 type_complexity = "allow"
-missing_safety_doc = "allow"
 suboptimal_flops = "allow"
 too_many_arguments = "allow"
 cast_lossless = "allow"

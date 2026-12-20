@@ -33,6 +33,10 @@ pub struct BlurPipeline {
 impl BlurPipeline {
     /// Creates a new `BlurPipeline` allocating two FBOs and two linear-filtered textures.
     ///
+    /// # Safety
+    ///
+    /// The OpenGL context associated with `gl` must be current on the calling thread.
+    ///
     /// # Errors
     ///
     /// Returns an error if GL texture or framebuffer creation fails, or if an FBO is incomplete.
@@ -45,6 +49,7 @@ impl BlurPipeline {
         let w = width.max(1);
         let h = height.max(1);
 
+        // SAFETY: Caller guarantees `gl` has a current OpenGL context on this thread.
         unsafe {
             let texture_a = Self::create_texture(gl, w, h)?;
             let fbo_a = gl.create_framebuffer()?;
@@ -104,6 +109,7 @@ impl BlurPipeline {
         width: i32,
         height: i32,
     ) -> Result<glow::Texture, String> {
+        // SAFETY: Caller guarantees `gl` has a current OpenGL context on this thread.
         unsafe {
             let tex = gl.create_texture()?;
             gl.bind_texture(glow::TEXTURE_2D, Some(tex));
@@ -145,6 +151,10 @@ impl BlurPipeline {
 
     /// Resizes both textures if the requested dimensions differ from current dimensions.
     ///
+    /// # Safety
+    ///
+    /// The OpenGL context associated with `gl` must be current on the calling thread.
+    ///
     /// # Errors
     ///
     /// Returns an error if texture allocation fails.
@@ -160,6 +170,8 @@ impl BlurPipeline {
             return Ok(());
         }
 
+        // SAFETY: Caller guarantees `gl` has a current context and `texture_a`/`texture_b`
+        // were created on it and have not been destroyed.
         unsafe {
             gl.bind_texture(glow::TEXTURE_2D, Some(self.texture_a));
             gl.tex_image_2d(
@@ -197,7 +209,12 @@ impl BlurPipeline {
 
     /// Captures the current backbuffer/framebuffer content into `texture_a` using hardware blit
     /// or fallback texture copy.
+    ///
+    /// # Safety
+    ///
+    /// The OpenGL context associated with `gl` must be current on the calling thread.
     pub unsafe fn capture_screen(&self, gl: &glow::Context, screen_w: i32, screen_h: i32) {
+        // SAFETY: Caller guarantees `gl` has a current context and `self.fbo_a` is valid.
         unsafe {
             // Blit from current READ_FRAMEBUFFER (typically backbuffer 0) to DRAW_FRAMEBUFFER (fbo_a)
             // with hardware linear filtering and downsampling.
@@ -280,6 +297,11 @@ impl BlurPipeline {
     }
 
     /// Renders a single Kawase blur pass from `source_tex` to `target_fbo`.
+    ///
+    /// # Safety
+    ///
+    /// The OpenGL context associated with `gl` must be current on the calling thread,
+    /// and the supplied shader program, texture, and framebuffer handles must be valid.
     pub unsafe fn render_kawase_pass(
         &self,
         gl: &glow::Context,
@@ -291,6 +313,7 @@ impl BlurPipeline {
         offset_x: f32,
         offset_y: f32,
     ) {
+        // SAFETY: Caller guarantees `gl` is current and all GL handles are valid on it.
         unsafe {
             gl.bind_framebuffer(glow::FRAMEBUFFER, Some(target_fbo));
             gl.viewport(0, 0, self.width, self.height);
@@ -314,6 +337,11 @@ impl BlurPipeline {
 
     /// Executes dual-pass Kawase blur ping-pong passes.
     /// Returns the final blurred `glow::Texture`.
+    ///
+    /// # Safety
+    ///
+    /// The OpenGL context associated with `gl` must be current on the calling thread,
+    /// and `quad_vao`/`program` must be valid on that context.
     #[allow(clippy::cast_precision_loss)]
     pub unsafe fn execute_kawase_blur(
         &self,
@@ -337,6 +365,8 @@ impl BlurPipeline {
             let offset_y = iteration * inv_h;
 
             let (src_tex, dst_fbo) = self.pass_pair(current_target);
+            // SAFETY: Caller guarantees `gl` is current and handles are valid; `pass_pair`
+            // returns distinct source texture and destination FBO targets.
             unsafe {
                 self.render_kawase_pass(
                     gl, quad_vao, program, uniforms, src_tex, dst_fbo, offset_x, offset_y,
@@ -349,7 +379,13 @@ impl BlurPipeline {
     }
 
     /// Destroys all GL resources (FBOs and textures).
+    ///
+    /// # Safety
+    ///
+    /// The OpenGL context associated with `gl` must be current on the calling thread,
+    /// and this pipeline must not be used for rendering afterwards.
     pub unsafe fn destroy(&mut self, gl: &glow::Context) {
+        // SAFETY: Caller guarantees `gl` is current and owns these FBO/texture handles.
         unsafe {
             gl.delete_framebuffer(self.fbo_a);
             gl.delete_texture(self.texture_a);

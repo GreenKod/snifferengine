@@ -49,16 +49,20 @@ pub unsafe fn load_c_abi_package(
 > {
     use crate::error::PackageError;
 
+    // SAFETY: Caller guarantees `path` refers to a trusted, valid dynamic library.
     let lib = unsafe { libloading::Library::new(path) }?;
 
     // Scope the symbol borrow so `lib` can be moved into `DynamicHandle`.
     let descriptor_ptr = {
+        // SAFETY: `SNIFFER_PKG_V1_CREATE_SYMBOL` is NUL-terminated and ADR 002 fixes
+        // its ABI signature to `PackageCreateV1Fn`.
         let create: libloading::Symbol<PackageCreateV1Fn> =
             unsafe { lib.get(SNIFFER_PKG_V1_CREATE_SYMBOL) }.map_err(|e| {
                 PackageError::DynLoad(format!(
                     "missing C ABI v1 entry point 'sniffer_package_v1_create': {e}"
                 ))
             })?;
+        // SAFETY: `create` is a live symbol inside `lib` and takes no arguments.
         unsafe { create() }
     };
 
@@ -70,6 +74,8 @@ pub unsafe fn load_c_abi_package(
 
     // The descriptor is a POD snapshot; the guest keeps ownership of both the
     // allocation and the opaque instance behind it.
+    // SAFETY: `descriptor_ptr` is non-null and points to a valid, initialized
+    // `#[repr(C)]` `SnifferPackageDescriptorV1` returned by the guest library.
     let descriptor = unsafe { *descriptor_ptr };
     let adapter = crate::package::CApiPackageAdapter::new(descriptor, kind)?;
     let arc: std::sync::Arc<dyn crate::package::LauncherPackage> = std::sync::Arc::new(adapter);

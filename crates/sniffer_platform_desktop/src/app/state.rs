@@ -40,6 +40,7 @@ pub struct AppState {
     pub last_drag_delta: (f32, f32),
     pub kinetic_scrolls: Vec<KineticScroll>,
     pub scroll_physics: HashMap<u64, ScrollPhysics>,
+    pub scroll_coordinator: sniffer_core::physics::ScrollTickCoordinator,
     pub drag_history: VecDeque<(f32, f32, std::time::Instant)>,
 
     pub event_bus: EventBus,
@@ -198,6 +199,7 @@ impl AppState {
             last_drag_delta: (0.0, 0.0),
             kinetic_scrolls: Vec::new(),
             scroll_physics: HashMap::new(),
+            scroll_coordinator: sniffer_core::physics::ScrollTickCoordinator::default(),
             drag_history: VecDeque::new(),
 
             event_bus: EventBus::default(),

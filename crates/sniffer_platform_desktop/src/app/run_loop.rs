@@ -43,6 +43,11 @@ pub fn run_loop(
                         if let Ok(mut reg) = app.pkg_registry.write() {
                             reg.unload_all();
                         }
+                        // SAFETY: `desktop`'s OpenGL context is still current on
+                        // the event-loop thread before exiting.
+                        unsafe {
+                            renderer.destroy_gpu_resources();
+                        }
                         app.running = false;
                         active_event_loop.exit();
                         return;
@@ -89,6 +94,11 @@ pub fn run_loop(
                                 }
                                 if let Ok(mut reg) = app.pkg_registry.write() {
                                     reg.unload_all();
+                                }
+                                // SAFETY: `desktop`'s OpenGL context is still current on
+                                // the event-loop thread before exiting.
+                                unsafe {
+                                    renderer.destroy_gpu_resources();
                                 }
                                 app.running = false;
                                 active_event_loop.exit();

@@ -36,11 +36,16 @@ impl IconAtlas {
 
     /// Creates a new GPU Texture Atlas with transparent black backing.
     ///
+    /// # Safety
+    ///
+    /// The OpenGL context associated with `gl` must be current on the calling thread.
+    ///
     /// # Errors
     ///
     /// Returns an error if OpenGL texture creation or initialization fails.
     #[allow(clippy::cast_possible_wrap)]
     pub unsafe fn new(gl: &glow::Context, width: u32, height: u32) -> Result<Self, String> {
+        // SAFETY: Caller guarantees `gl` has a current context on this thread.
         unsafe {
             let texture = gl.create_texture()?;
             gl.bind_texture(glow::TEXTURE_2D, Some(texture));
@@ -161,6 +166,11 @@ impl IconAtlas {
     /// Uploads an RGBA sub-image into the atlas and records its region.
     /// If the id already exists with identical dimensions, the existing region is returned.
     ///
+    /// # Safety
+    ///
+    /// The OpenGL context associated with `gl` must be current on the calling thread,
+    /// and `rgba_pixels` must contain `width * height * 4` tightly packed RGBA bytes.
+    ///
     /// # Errors
     ///
     /// Returns an error if dimensions are invalid, the atlas is full, or GL upload fails.
@@ -193,6 +203,8 @@ impl IconAtlas {
             )
         })?;
 
+        // SAFETY: Caller guarantees `gl` is current, `self.texture` is valid, and
+        // `rgba_pixels` contains `region.width * region.height * 4` RGBA bytes.
         unsafe {
             gl.bind_texture(glow::TEXTURE_2D, Some(self.texture));
             gl.tex_sub_image_2d(
@@ -250,7 +262,13 @@ impl IconAtlas {
     }
 
     /// Destroys the underlying OpenGL texture object.
+    ///
+    /// # Safety
+    ///
+    /// The OpenGL context associated with `gl` must be current on the calling thread,
+    /// and this atlas must not be used for rendering afterwards.
     pub unsafe fn destroy(&mut self, gl: &glow::Context) {
+        // SAFETY: Caller guarantees `gl` is current and owns `self.texture`.
         unsafe {
             gl.delete_texture(self.texture);
         }

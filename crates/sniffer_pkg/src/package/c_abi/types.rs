@@ -34,12 +34,15 @@ impl SnifferSlice {
     /// Convert to a Rust string slice if valid UTF-8.
     ///
     /// # Safety
-    /// Caller must ensure `ptr` is valid for reads up to `len` bytes.
+    /// Caller must ensure `ptr` is valid for reads up to `len` bytes for the
+    /// lifetime `'a`.
     #[must_use]
     pub unsafe fn as_str<'a>(&self) -> Option<&'a str> {
         if self.ptr.is_null() {
             return None;
         }
+        // SAFETY: `self.ptr` is non-null and caller guarantees it is valid for
+        // reads of `self.len` bytes for lifetime `'a`.
         let slice = unsafe { std::slice::from_raw_parts(self.ptr, self.len) };
         std::str::from_utf8(slice).ok()
     }
