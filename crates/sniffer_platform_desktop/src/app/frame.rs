@@ -4,7 +4,6 @@ use super::state::{AppState, FrameInputState};
 use crate::window::DesktopWindow;
 use obfstr::obfstr;
 use sniffer_core::dev_log;
-use sniffer_core::ui::event::UiEvent;
 use sniffer_core::{Action, Renderer, ScreenMetrics, Size, calculate_layout};
 use sniffer_render::GlowRenderer;
 use sniffer_render::draw::draw_ui_with_physics;
@@ -76,40 +75,12 @@ pub fn render_desktop_frame(
     }
     let root_element = Arc::clone(&app.cached_root_element);
 
-    let mut scroll_offsets = HashMap::new();
-    let phys_ids: Vec<u64> = app.scroll_physics.keys().copied().collect();
-    for sv_id in phys_ids {
-        if let Some(phys) = app.scroll_physics.get_mut(&sv_id) {
-            let _ = phys.tick(dt);
-
-            if let Some(snap_width) = phys.snap_x {
-                if snap_width > 0.0 {
-                    let max_page = (phys.page_count.unwrap_or(1) as i32 - 1).max(0);
-                    let current_page = (phys.pos_x / snap_width).round() as i32;
-                    let clamped_page = current_page.clamp(0, max_page) as usize;
-
-                    phys.last_snap_page = clamped_page as i32;
-
-                    if phys.snap_just_completed && phys.on_snap.is_some() {
-                        app.event_bus.push(UiEvent::PageSnapped {
-                            widget_id: sv_id,
-                            page: clamped_page as i32,
-                        });
-                    }
-
-                    let page_float = (phys.pos_x / snap_width).clamp(0.0, max_page as f32);
-                    let target_page_float = if phys.snap_just_completed {
-                        clamped_page as f32
-                    } else {
-                        page_float
-                    };
-                    app.last_indicator_page = Some(target_page_float);
-                }
-            }
-
-            scroll_offsets.insert(sv_id, (phys.pos_x, phys.pos_y));
-        }
-    }
+    let _ = app.scroll_coordinator.tick(
+        &mut app.scroll_physics,
+        &app.event_bus,
+        &mut app.last_indicator_page,
+        dt,
+    );
 
     let _ = app.transition_manager.tick(dt);
 
@@ -207,7 +178,7 @@ pub fn render_desktop_frame(
         1.0,
         0.0,
         0.0,
-        Some(&scroll_offsets),
+        Some(app.scroll_coordinator.offsets()),
         app.last_indicator_page,
     );
 

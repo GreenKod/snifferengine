@@ -238,16 +238,14 @@ fn calculate_and_sync_layout(
         // Window long scroll content around the live position. Stubs
         // preserve every measured size, so the freshly computed layout
         // above stays geometrically valid — no re-layout is needed here.
-        let scroll_offsets: std::collections::HashMap<u64, (f32, f32)> = state
+        let scroll_offsets = state
             .physics
-            .scroll_physics
-            .iter()
-            .map(|(id, phys)| (*id, (phys.pos_x, phys.pos_y)))
-            .collect();
+            .scroll_coordinator
+            .snapshot_offsets(&state.physics.scroll_physics);
         state.layout.virtual_page_manager.refresh_scroll_windows(
             root_element,
             &fresh,
-            &scroll_offsets,
+            scroll_offsets,
         );
         state.layout.cached_layout = Some(fresh.clone());
         state.layout.layout_dirty = false;
@@ -267,7 +265,6 @@ fn calculate_and_sync_layout(
 }
 
 struct PhysicsStepResult {
-    scroll_offsets: std::collections::HashMap<u64, (f32, f32)>,
     kinetic_active: bool,
     physics_active: bool,
 }
@@ -310,83 +307,43 @@ fn step_physics_and_kinetics(
         }
     });
 
-    let mut scroll_offsets = std::collections::HashMap::new();
-    let mut physics_active = false;
-    let phys_ids: Vec<u64> = state.physics.scroll_physics.keys().copied().collect();
-    for sv_id in phys_ids {
-        if let Some(phys) = state.physics.scroll_physics.get_mut(&sv_id) {
-            let moved = phys.tick(dt);
-            if moved || phys.is_dragging {
-                physics_active = true;
-
-                // Keep the materialized window centered on the live scroll
-                // position. A changed window re-layouts through the reduced
-                // tree, so the cost stays proportional to the visible range.
-                if let Some(ref cached_layout) = state.layout.cached_layout {
-                    let window_changed = state.layout.virtual_page_manager.update_scroll_window(
-                        sv_id,
-                        (phys.pos_x, phys.pos_y),
-                        root_element,
-                        cached_layout,
-                    );
-                    if window_changed {
-                        state.layout.layout_dirty = true;
-                    }
-                }
+    let tick_outcome = state.physics.scroll_coordinator.tick(
+        &mut state.physics.scroll_physics,
+        &state.runtime.event_bus,
+        &mut state.physics.last_indicator_page,
+        dt,
+    );
+    let physics_active = tick_outcome.physics_active;
+    for step in state.physics.scroll_coordinator.steps() {
+        // Keep the materialized window centered on the live scroll
+        // position. A changed window re-layouts through the reduced
+        // tree, so the cost stays proportional to the visible range.
+        if step.moved_or_dragging
+            && let Some(ref cached_layout) = state.layout.cached_layout
+        {
+            let window_changed = state.layout.virtual_page_manager.update_scroll_window(
+                step.widget_id,
+                (step.pos_x, step.pos_y),
+                root_element,
+                cached_layout,
+            );
+            if window_changed {
+                state.layout.layout_dirty = true;
             }
-
-            if let Some(snap_width) = phys.snap_x {
-                if snap_width > 0.0 {
-                    let max_page = (phys.page_count.unwrap_or(1) as i32 - 1).max(0);
-                    let page_float = (phys.pos_x / snap_width).clamp(0.0, max_page as f32);
-                    let clamped_page = page_float.round() as usize;
-
-                    let page_window_changed = state
-                        .layout
-                        .virtual_page_manager
-                        .update_predicted_page(clamped_page, root_element, phys.vel_x);
-
-                    if page_window_changed {
-                        state.layout.cached_layout = None;
-                    }
-
-                    phys.last_snap_page = clamped_page as i32;
-
-                    if phys.snap_just_completed && phys.on_snap.is_some() {
-                        state.runtime.event_bus.push(UiEvent::PageSnapped {
-                            widget_id: sv_id,
-                            page: clamped_page as i32,
-                        });
-                    }
-
-                    let target_page_float = if phys.snap_just_completed {
-                        clamped_page as f32
-                    } else {
-                        page_float
-                    };
-
-                    let page_moved = phys.is_dragging
-                        || phys.vel_x.abs() > 0.001
-                        || phys.spring_sim_x.is_some()
-                        || phys.snap_just_completed
-                        || state
-                            .physics
-                            .last_indicator_page
-                            .is_none_or(|p| (p - target_page_float).abs() > 0.002);
-
-                    if page_moved {
-                        state.physics.last_indicator_page = Some(target_page_float);
-                        physics_active = true;
-                    }
-                }
+        }
+        if let Some(clamped_page) = step.snap_page {
+            let page_window_changed = state.layout.virtual_page_manager.update_predicted_page(
+                clamped_page,
+                root_element,
+                step.vel_x,
+            );
+            if page_window_changed {
+                state.layout.cached_layout = None;
             }
-
-            scroll_offsets.insert(sv_id, (phys.pos_x, phys.pos_y));
         }
     }
 
     PhysicsStepResult {
-        scroll_offsets,
         kinetic_active,
         physics_active,
     }
@@ -413,7 +370,6 @@ fn publish_render_snapshot_if_needed(
     shared_render_state: &Arc<RwLock<Arc<SharedRenderState>>>,
     layout_tree: Arc<sniffer_core::layout::LayoutNode>,
     metrics: ScreenMetrics,
-    scroll_offsets: std::collections::HashMap<u64, (f32, f32)>,
     frame_start: std::time::Instant,
     needs_state_update: bool,
 ) {
@@ -430,7 +386,7 @@ fn publish_render_snapshot_if_needed(
             version: state.pacing.render_state_version,
             frame_start,
             layout_end,
-            scroll_offsets,
+            scroll_offsets: state.physics.scroll_coordinator.offsets().clone(),
             page_indicator_float: state.physics.last_indicator_page,
         });
     }
@@ -514,7 +470,6 @@ pub fn update_and_render_state(
         shared_render_state,
         layout_res.layout_tree,
         viewport.metrics,
-        phys_res.scroll_offsets,
         frame_start,
         needs_state_update,
     );

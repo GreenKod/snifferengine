@@ -34,6 +34,7 @@ pub struct InputState {
 pub struct PhysicsState {
     pub kinetic_scrolls: Vec<KineticScroll>,
     pub scroll_physics: std::collections::HashMap<u64, ScrollPhysics>,
+    pub scroll_coordinator: sniffer_core::physics::ScrollTickCoordinator,
     pub cached_max_scroll: std::collections::HashMap<u64, f32>,
     pub last_indicator_page: Option<f32>,
 }
@@ -173,6 +174,7 @@ impl AppState {
             physics: PhysicsState {
                 kinetic_scrolls: Vec::new(),
                 scroll_physics: std::collections::HashMap::new(),
+                scroll_coordinator: sniffer_core::physics::ScrollTickCoordinator::default(),
                 cached_max_scroll: std::collections::HashMap::new(),
                 last_indicator_page: None,
             },
