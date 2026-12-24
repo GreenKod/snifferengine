@@ -120,6 +120,7 @@ fn local_components(epoch_secs: i64) -> (u32, u32, u32, u32, u32, u32) {
 
 /// Converts Unix epoch seconds to UTC `(year, month, day, hours, minutes, seconds)`
 /// using Howard Hinnant's `civil_from_days` algorithm.
+#[cfg(any(not(windows), test))]
 fn utc_from_epoch_secs(epoch_secs: i64) -> (u32, u32, u32, u32, u32, u32) {
     let days = epoch_secs.div_euclid(86_400);
     let secs_of_day = epoch_secs.rem_euclid(86_400);
