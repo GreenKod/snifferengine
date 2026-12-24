@@ -502,9 +502,8 @@ impl AndroidAppInner {
                     callback(PollEvent::Wake);
                 }
                 ffi::ALOOPER_POLL_CALLBACK => {
-                    // ALooper_pollOnce is documented to handle all callback sources internally so it should
-                    // never return a _CALLBACK source id...
-                    error!("Spurious ALOOPER_POLL_CALLBACK from ALooper_pollOnce() (ignored)");
+                    trace!("ALooper_pollOnce returned POLL_CALLBACK");
+                    callback(PollEvent::Wake);
                 }
                 ffi::ALOOPER_POLL_TIMEOUT => {
                     trace!("ALooper_pollOnce returned POLL_TIMEOUT");
@@ -593,9 +592,11 @@ impl AndroidAppInner {
                                 if let Some(cmd) = cmd {
                                     match cmd {
                                         MainEvent::ConfigChanged { .. } => {
-                                            self.config.replace(Configuration::clone_from_ptr(
-                                                NonNull::new_unchecked((*(*source).app).config),
-                                            ));
+                                            crate::init::refresh_configuration(
+                                                &self.jvm,
+                                                &self.activity,
+                                                &self.config,
+                                            );
                                         }
                                         MainEvent::InitWindow { .. } => {
                                             let win_ptr = (*(*source).app).window;
@@ -663,7 +664,12 @@ impl AndroidAppInner {
             }
             unsafe {
                 let activity = (*app_ptr).activity;
-                ffi::GameActivity_setWindowFlags(activity, add_flags.bits(), remove_flags.bits())
+                // GameActivity forwards values and a mask to Window.setFlags.
+                ffi::GameActivity_setWindowFlags(
+                    activity,
+                    add_flags.bits(),
+                    (add_flags | remove_flags).bits(),
+                )
             }
         });
     }
@@ -713,8 +719,18 @@ impl AndroidAppInner {
         // Java uses a modified UTF-8 format, which is a modified cesu8 format
         let out_ptr: *mut TextInputState = context.cast();
         let text_modified_utf8: *const u8 = (*state).text_UTF8.cast();
-        let text_modified_utf8 =
-            std::slice::from_raw_parts(text_modified_utf8, (*state).text_length as usize);
+        // Before the IME has attached, GameTextInput hands us its initial
+        // state with a NULL text buffer (and length 0). `from_raw_parts`
+        // requires a non-null pointer even for empty slices, so feeding it
+        // NULL is UB — and under `debug_assertions` the standard library's
+        // precondition check turns it into an immediate abort (a
+        // non-unwinding panic inside an `extern "C"` callback) on the first
+        // frame of every debug build.
+        let text_modified_utf8 = if text_modified_utf8.is_null() {
+            &[]
+        } else {
+            std::slice::from_raw_parts(text_modified_utf8, (*state).text_length as usize)
+        };
         match simd_cesu8::mutf8::decode(text_modified_utf8) {
             Ok(str) => {
                 let len = str.len();
@@ -819,6 +835,51 @@ impl AndroidAppInner {
                     top: (*app_ptr).contentRect.top,
                     bottom: (*app_ptr).contentRect.bottom,
                 }
+            }
+        })
+    }
+
+    pub fn window_insets(&self, kind: crate::InsetType) -> Option<Rect> {
+        use crate::InsetType;
+        let kind = match kind {
+            InsetType::CaptionBar => ffi::GameCommonInsetsType_GAMECOMMON_INSETS_TYPE_CAPTION_BAR,
+            InsetType::DisplayCutout => {
+                ffi::GameCommonInsetsType_GAMECOMMON_INSETS_TYPE_DISPLAY_CUTOUT
+            }
+            InsetType::Ime => ffi::GameCommonInsetsType_GAMECOMMON_INSETS_TYPE_IME,
+            InsetType::MandatorySystemGestures => {
+                ffi::GameCommonInsetsType_GAMECOMMON_INSETS_TYPE_MANDATORY_SYSTEM_GESTURES
+            }
+            InsetType::NavigationBars => {
+                ffi::GameCommonInsetsType_GAMECOMMON_INSETS_TYPE_NAVIGATION_BARS
+            }
+            InsetType::StatusBars => ffi::GameCommonInsetsType_GAMECOMMON_INSETS_TYPE_STATUS_BARS,
+            InsetType::SystemBars => ffi::GameCommonInsetsType_GAMECOMMON_INSETS_TYPE_SYSTEM_BARS,
+            InsetType::SystemGestures => {
+                ffi::GameCommonInsetsType_GAMECOMMON_INSETS_TYPE_SYSTEM_GESTURES
+            }
+            InsetType::TappableElement => {
+                ffi::GameCommonInsetsType_GAMECOMMON_INSETS_TYPE_TAPABLE_ELEMENT
+            }
+            InsetType::Waterfall => ffi::GameCommonInsetsType_GAMECOMMON_INSETS_TYPE_WATERFALL,
+        };
+        self.game_activity.with_locked_app(|app_ptr| {
+            if app_ptr.is_null() {
+                return None;
+            }
+            unsafe {
+                let mut rect: ndk_sys::ARect = std::mem::zeroed();
+                ffi::GameActivity_getWindowInsets(
+                    (*app_ptr).activity,
+                    kind,
+                    &mut rect as *mut _ as *mut _,
+                );
+                Some(Rect {
+                    left: rect.left,
+                    top: rect.top,
+                    right: rect.right,
+                    bottom: rect.bottom,
+                })
             }
         })
     }

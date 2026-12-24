@@ -24,7 +24,7 @@ sniffer_platform_desktop = { path = "../sniffer_platform_desktop", default-featu
 
 [target.'cfg(target_os = "android")'.dependencies]
 sniffer_platform_android = { path = "../sniffer_platform_android" }
-android-activity = { version = "0.6.1", features = ["native-activity"] }
+android-activity = { version = "0.6.2", features = ["native-activity"] }
 
 [lints]
 workspace = true
