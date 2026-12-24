@@ -1,6 +1,6 @@
 # ADR 002: Package Loading Model — Static Built-ins and C ABI Dynamic Services
 
-**Status:** Proposed (awaiting maintainer sign-off)
+**Status:** Accepted (2026-12-01, implemented in Plan 0003)
 **Date:** 2026-12-01
 **Area:** `crates/sniffer_pkg`, `crates/sniffer_platform_*`, `crates/sniffer_engine`, `packages/*`
 **Relates to:** [ADR 001](adr_001_c_abi_package_contract.md), Plan 0003 (Engine Review Remediation)
@@ -173,8 +173,8 @@ Rejected: unsafe pointer reinterpretation, unstable Rust ABI across a library bo
 
 ## 8. Sign-off checklist
 
-- [ ] Maintainer accepts the two-tier model (static built-ins + desktop dynamic services).
-- [ ] Maintainer accepts deferring dynamic widgets to C ABI v2.
-- [ ] Maintainer accepts the manifest as the sole source of `PackageKind`.
-- [ ] Maintainer accepts Android dynamic loading as a separate follow-up.
-- [ ] Plan 0003 Stage 1.1 can be marked complete and Stage 1.2 started.
+- [x] Maintainer accepts the two-tier model (static built-ins + desktop dynamic services).
+- [x] Maintainer accepts deferring dynamic widgets to C ABI v2.
+- [x] Maintainer accepts the manifest as the sole source of `PackageKind`.
+- [x] Maintainer accepts Android dynamic loading as a separate follow-up.
+- [x] Plan 0003 Stage 1.1 can be marked complete and Stage 1.2 started.
