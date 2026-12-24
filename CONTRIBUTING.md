@@ -2,7 +2,7 @@
 
 Thank you for your interest in contributing to SnifferEngine. SnifferEngine is a lightweight, declarative embedded UI, physics, and graphics engine written in Rust with a sandboxed QuickJS (`SnifferUI`) plugin runtime and a stable C ABI native package architecture.
 
-To maintain architectural purity, performance, and security, all contributors must adhere to the guidelines below.
+To maintain architectural purity, performance, and security, all contributors must adhere to the guidelines below. For a detailed map of workspace crates, data flows, build scripts, feature flags, and environment variables, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
