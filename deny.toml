@@ -29,13 +29,7 @@ license-files = [
 ignore = true
 
 [advisories]
-ignore = [
-    # chrono is unmaintained (RUSTSEC-2026-0543). It is only used by the JS host
-    # bridge for local wall-clock formatting, where libc-backed local time is more
-    # reliable on Android than tzdb-file based alternatives. Revisit when a
-    # maintained local-time source works on all target platforms.
-    "RUSTSEC-2026-0543",
-]
+ignore = []
 
 [bans]
 multiple-versions = "warn"
