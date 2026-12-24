@@ -9,7 +9,7 @@ resolves the local copy instead of the registry copy.
 
 | Crate            | Vendored version | Upstream release | Base commit                            | Why it is patched                                                        |
 | ---------------- | ---------------- | ---------------- | -------------------------------------- | ------------------------------------------------------------------------ |
-| `android-activity` | `0.6.1`          | `0.6.1`          | `b4ddf059b77be12cdb955d394e65a92e7568d936` | Wallpaper-visible transparent windows and crash-resilient JNI bootstrap |
+| `android-activity` | `0.6.2`          | `0.6.2`          | `57a0973647553f65a6fbc6a4289d34bef977426e` | Wallpaper-visible transparent windows and crash-resilient JNI bootstrap |
 
 The base commit is the upstream git SHA recorded in
 `.cargo_vcs_info.json` of the unpacked release archive.

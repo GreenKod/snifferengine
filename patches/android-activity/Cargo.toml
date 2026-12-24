@@ -11,9 +11,9 @@
 
 [package]
 edition = "2021"
-rust-version = "1.85.0"
+rust-version = "1.90.0"
 name = "android-activity"
-version = "0.6.1"
+version = "0.6.2"
 build = "build.rs"
 include = [
     "/build.rs",
@@ -27,7 +27,6 @@ autoexamples = false
 autotests = false
 autobenches = false
 description = "Glue for building Rust applications on Android with NativeActivity or GameActivity"
-homepage = "https://github.com/rust-mobile/android-activity"
 documentation = "https://docs.rs/android-activity"
 readme = "README.md"
 keywords = [
@@ -59,8 +58,8 @@ native-activity = []
 name = "android_activity"
 path = "src/lib.rs"
 
-[dependencies.android-properties]
-version = "0.2"
+[dependencies.android_system_properties]
+version = "0.1.5"
 
 [dependencies.bitflags]
 version = "2.0"

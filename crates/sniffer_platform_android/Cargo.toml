@@ -23,7 +23,7 @@ sniffer_pkg = { path = "../sniffer_pkg" }
 pkg_perfmon = { path = "../../packages/perf_monitor" }
 pkg_scroll  = { path = "../../packages/scroll_view" }
 glow = "0.18.0"
-android-activity = { version = "0.6.1", features = ["native-activity"] }
+android-activity = { version = "0.6.2", features = ["native-activity"] }
 jni = { version = "0.22.4" }
 log = "0.4"
 ndk-context = { version = "0.1.1" }

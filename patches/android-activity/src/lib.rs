@@ -404,6 +404,44 @@ mod main_callbacks;
 
 pub(crate) const ANDROID_ACTIVITY_TAG: &CStr = c"android-activity";
 
+/// The source of the edge insets queried by [`AndroidApp::window_insets`].
+///
+/// These correspond to AndroidX's [`WindowInsetsCompat.Type`] categories
+/// and the [waterfall insets] of a curved display.
+///
+/// [`WindowInsetsCompat.Type`]: https://developer.android.com/reference/androidx/core/view/WindowInsetsCompat.Type
+/// [waterfall insets]: https://developer.android.com/reference/androidx/core/view/DisplayCutoutCompat#getWaterfallInsets()
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[non_exhaustive]
+pub enum InsetType {
+    /// The system-drawn title bar of a freeform window, including its window controls.
+    CaptionBar,
+    /// Safe distances from the edges to avoid display cutouts such as camera notches.
+    DisplayCutout,
+    /// The input method window. For a docked soft keyboard, `bottom` gives
+    /// the space to leave below a focused text field.
+    Ime,
+    /// The subset of [`Self::SystemGestures`] where the app cannot request
+    /// exclusion from system gesture handling.
+    MandatorySystemGestures,
+    /// System navigation controls, such as the button bar or gesture navigation handle.
+    NavigationBars,
+    /// System status bars that display information such as the time and battery level.
+    StatusBars,
+    /// Combined insets for status, navigation and caption bars, including
+    /// system overlays where supported. Excludes [`Self::Ime`].
+    SystemBars,
+    /// Areas where system gestures, such as swiping from an edge to go
+    /// back, take priority over the app's gestures.
+    SystemGestures,
+    /// Space to leave around tappable controls so the system does not
+    /// intercept taps. This can be smaller than [`Self::NavigationBars`].
+    TappableElement,
+    /// Curved edges of a waterfall display where content may be hard to
+    /// read and touches may be accidental.
+    Waterfall,
+}
+
 /// A rectangle with integer edge coordinates. Used to represent window insets, for example.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Rect {
@@ -1005,6 +1043,19 @@ impl AndroidApp {
         self.inner.read().unwrap().content_rect()
     }
 
+    /// Returns the latest window insets for `kind`. Each [`Rect`] field is
+    /// a distance in pixels inward from the corresponding window edge.
+    ///
+    /// Read the insets again on [`MainEvent::InsetsChanged`]. If an event loop
+    /// such as winit consumes that event, query them whenever the loop wakes.
+    ///
+    /// NativeActivity returns `None`. GameActivity returns `None` when its
+    /// native activity state is unavailable. Its cached insets start at
+    /// zero and may update before [`MainEvent::InitWindow`].
+    pub fn window_insets(&self, kind: InsetType) -> Option<Rect> {
+        self.inner.read().unwrap().window_insets(kind)
+    }
+
     /// Returns the `AssetManager` for the application's `Application` context.
     ///
     /// Use this to access raw files bundled in the application's .apk file.
@@ -1042,7 +1093,7 @@ impl AndroidApp {
         remove_flags: WindowManagerFlags,
     ) {
         self.inner
-            .write()
+            .read()
             .unwrap()
             .set_window_flags(add_flags, remove_flags);
     }
@@ -1259,13 +1310,16 @@ impl AndroidApp {
     ///
     /// Also referred to as [`Build.VERSION_CODES`](https://developer.android.com/reference/android/os/Build.VERSION_CODES)
     pub fn sdk_version() -> i32 {
-        let mut prop = android_properties::getprop("ro.build.version.sdk");
-        if let Some(val) = prop.value() {
-            val.parse::<i32>()
+        // Resolve the property reader dynamically. Linking the callback
+        // variant directly prevents the library loading before API 26.
+        static LEVEL: std::sync::LazyLock<i32> = std::sync::LazyLock::new(|| {
+            android_system_properties::AndroidSystemProperties::new()
+                .get("ro.build.version.sdk")
+                .expect("Couldn't read ro.build.version.sdk system property")
+                .parse()
                 .expect("Failed to parse ro.build.version.sdk property")
-        } else {
-            panic!("Couldn't read ro.build.version.sdk system property");
-        }
+        });
+        *LEVEL
     }
 
     /// Path to this application's internal data directory

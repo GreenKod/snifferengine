@@ -220,9 +220,8 @@ impl AndroidAppInner {
                     callback(PollEvent::Wake);
                 }
                 ndk_sys::ALOOPER_POLL_CALLBACK => {
-                    // ALooper_pollOnce is documented to handle all callback sources internally so it should
-                    // never return a _CALLBACK source id...
-                    error!("Spurious ALOOPER_POLL_CALLBACK from ALooper_pollOnce() (ignored)");
+                    trace!("ALooper_pollOnce returned POLL_CALLBACK");
+                    callback(PollEvent::Wake);
                 }
                 ndk_sys::ALOOPER_POLL_TIMEOUT => {
                     trace!("ALooper_pollOnce returned POLL_TIMEOUT");
@@ -281,6 +280,13 @@ impl AndroidAppInner {
                                 );
 
                                 if let Some(main_cmd) = main_cmd {
+                                    if matches!(main_cmd, MainEvent::ConfigChanged { .. }) {
+                                        crate::init::refresh_configuration(
+                                            &self.jvm,
+                                            &self.activity,
+                                            &self.config(),
+                                        );
+                                    }
                                     trace!("Invoking callback for ID_MAIN command = {main_cmd:?}");
                                     callback(PollEvent::Main(main_cmd));
                                 }
@@ -329,6 +335,10 @@ impl AndroidAppInner {
 
     pub fn content_rect(&self) -> Rect {
         self.native_activity.content_rect()
+    }
+
+    pub fn window_insets(&self, _kind: crate::InsetType) -> Option<Rect> {
+        None
     }
 
     pub fn asset_manager(&self) -> AssetManager {
