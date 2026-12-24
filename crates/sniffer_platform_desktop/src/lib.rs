@@ -46,9 +46,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     sniffer_plugin::js::host_bridge::set_host_bridge(Box::new(DesktopHostBridge));
 
     let (event_loop, window, gl) = window::DesktopWindow::new()?;
-    let font_bytes: &[u8] = include_bytes!("../fonts/audiowide.ttf");
     // SAFETY: `DesktopWindow::new()` just made the OpenGL context current on this thread.
-    let mut renderer = unsafe { GlowRenderer::with_font(gl, Some(font_bytes))? };
+    let mut renderer =
+        unsafe { GlowRenderer::with_font(gl, Some(sniffer_core::text::DEFAULT_FONT))? };
     app::icons::preload_desktop_icons(&mut renderer);
 
     // Initialize screen dimensions BEFORE AppState evaluates JS plugins

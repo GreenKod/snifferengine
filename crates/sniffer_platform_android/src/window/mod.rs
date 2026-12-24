@@ -94,8 +94,6 @@ impl EglContextState {
     /// The caller must ensure `native_window_ptr` is a valid pointer to an `ANativeWindow`.
     #[allow(clippy::missing_errors_doc, clippy::not_unsafe_ptr_arg_deref)]
     pub fn bind_window(&mut self, native_window_ptr: *mut std::ffi::c_void) -> Result<(), String> {
-        static FONT_BYTES: &[u8] = include_bytes!("../../fonts/audiowide.ttf");
-
         if native_window_ptr.is_null() {
             return Err("null native window pointer".to_string());
         }
@@ -139,7 +137,8 @@ impl EglContextState {
             };
             // Audiowide font is embedded within the binary
             // SAFETY: `self.context` is current on this thread.
-            let glow_renderer = unsafe { GlowRenderer::with_font(gl, Some(FONT_BYTES))? };
+            let glow_renderer =
+                unsafe { GlowRenderer::with_font(gl, Some(sniffer_core::text::DEFAULT_FONT))? };
             self.renderer = Some(glow_renderer);
         }
 

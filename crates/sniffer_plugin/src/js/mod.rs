@@ -5,6 +5,7 @@ pub mod bindings_vault;
 pub mod engine;
 pub mod events;
 pub mod host_bridge;
+mod local_time;
 pub mod permission_manager;
 pub mod plugin;
 pub mod preamble;
@@ -144,18 +145,7 @@ pub fn register_host_api(ctx: &rquickjs::Ctx, cfg: HostApiConfig) -> Result<(), 
         ctx,
         &globals,
         obfstr!("host_get_local_time"),
-        || -> String {
-            let now = chrono::Local::now();
-            let json = serde_json::json!({
-                "time": now.format("%H:%M:%S").to_string(),
-                "date": now.format("%d.%m.%Y").to_string(),
-                "hours": now.format("%H").to_string().parse::<u32>().unwrap_or(0),
-                "minutes": now.format("%M").to_string().parse::<u32>().unwrap_or(0),
-                "seconds": now.format("%S").to_string().parse::<u32>().unwrap_or(0),
-                "timestamp": now.timestamp_millis()
-            });
-            json.to_string()
-        }
+        || -> String { local_time::format_local_time_json(local_time::current_local_time()) }
     );
 
     // Register UI manipulate bindings
