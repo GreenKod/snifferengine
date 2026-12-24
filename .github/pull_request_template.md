@@ -28,6 +28,8 @@
 - [ ] `packages/*` (static built-in packages: `pkg_scroll`, `pkg_perfmon`)
 - [ ] `framework/*` (`SnifferUI` declarative JavaScript framework & TypeScript definitions)
 - [ ] CI/CD & Build scripts (`.github/workflows`, `scripts/`)
+- [ ] Dev environments & patches (`nix/`, `docker/`, `patches/`)
+- [ ] Agent docs & skills (`AGENTS.md`, `ARCHITECTURE.md`, `.agents/skills/*`)
 
 ## Related Issues
 
@@ -39,9 +41,12 @@ Fixes #
 
 <!-- Please ensure all checks pass before submitting -->
 
-- [ ] `! grep -ri "app_drawer" crates/ framework/` passes (zero application-specific leaks in engine).
-- [ ] `cargo test --locked --workspace --all-features` passes locally.
-- [ ] `cargo clippy --locked --workspace --all-targets -- -D warnings` reports 0 warnings.
+- [ ] `bash scripts/purity_gate.sh` passes (zero application-specific leaks in engine).
+- [ ] `cargo test --locked --workspace --all-features` passes locally (or full `bash scripts/check.sh` / `pwsh -File scripts/check.ps1`).
+- [ ] `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings` reports 0 warnings (and every new `unsafe` block has a `// SAFETY:` comment).
 - [ ] `cargo fmt --all --check` produces no diff.
-- [ ] If changing plugin APIs, security gating (permissions / caller ID) has been verified.
-- [ ] If changing native dynamic services, C ABI compatibility (ADR 001/002) has been preserved.
+- [ ] If changing `framework/*`, `node scripts/build_framework.mjs` was run and `bash scripts/framework_gate.sh` passes.
+- [ ] If changing plugin APIs, security gating (permissions / `caller_id`) and any `crates/sniffer_plugin/build.rs` preamble entries have been verified.
+- [ ] If changing shaders or renderer code, paired Android/Desktop shaders and `crates/sniffer_render/build.rs` entries have been verified.
+- [ ] If changing native dynamic services, C ABI v1 compatibility (ADR 001/002) has been preserved.
+- [ ] Doc-Sync: if crates, Cargo features, env vars, shaders, JS preambles, or ADRs changed, `ARCHITECTURE.md` and affected `.agents/skills/*/SKILL.md` files were updated in this PR.

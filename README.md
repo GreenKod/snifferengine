@@ -23,6 +23,8 @@ SnifferEngine provides a single unified Rust facade (`sniffer_engine`) and a zer
 
 ## Architecture
 
+> For a complete module-by-module map, data flows, build-time codegen pipelines, Cargo feature matrix, and runtime environment variables, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ```mermaid
 flowchart TD
     Host["Host Application (e.g. SnifferLauncher or Custom App)"] --> Facade["sniffer_engine (Unified Facade)"]
