@@ -273,13 +273,11 @@ jobs:
 
   # ------------------------------------------------------------------------------
   # digest-drift (vault plan 0002 — stage 3.6): compares the pinned base image
-  # digest in docker/Dockerfile against the live Docker Hub tag. Runs on every
-  # event (one curl, non-fatal by design): upstream movement becomes visible
-  # the moment the repository is touched, not only on the weekly schedule.
-  # Three tiers: a missing pin is a hard failure (the pin rule); a Hub outage
-  # is a soft warning with no issue churn; a real drift opens or updates a
-  # labeled issue and never blocks the run. A fresh comparison closes open
-  # drift issues again.
+  # digest in docker/Dockerfile against the live Docker Hub tag. Emits a
+  # non-fatal warning on every event; opens or updates the docker-digest-drift
+  # issue ONLY on scheduled runs and workflow_dispatch (no issue churn on
+  # pushes). A fresh comparison closes open drift issues on schedule,
+  # workflow_dispatch, or pushes to master.
   # ------------------------------------------------------------------------------
   digest-drift:
     name: Base Image Pin Freshness
@@ -317,11 +315,12 @@ jobs:
           if [ "${PINNED}" = "${CURRENT}" ]; then
             echo "drifted=false" >> "$GITHUB_OUTPUT"
           else
+            echo "::warning title=Base image digest drift::debian:trixie-slim moved upstream — scheduled runs track this via the docker-digest-drift issue"
             echo "drifted=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Open or Update Digest Drift Issue
-        if: steps.drift.outputs.drifted == 'true'
+        if: steps.drift.outputs.drifted == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -329,7 +328,6 @@ jobs:
           CURRENT_DIGEST: ${{ steps.drift.outputs.current }}
         run: |
           set -eu
-          echo "::warning title=Base image digest drift::debian:trixie-slim moved upstream — see the docker-digest-drift issue"
           gh api --method POST "repos/${{ github.repository }}/labels" \
             -f name="docker-digest-drift" \
             -f color="BFD4F2" \
@@ -357,7 +355,7 @@ jobs:
           fi
 
       - name: Close Resolved Digest Drift Issue
-        if: steps.drift.outputs.drifted == 'false'
+        if: steps.drift.outputs.drifted == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master'))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
